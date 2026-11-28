@@ -14,9 +14,24 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. The project foundation and accessible learner interface are in place. The learner can open the bundled three-question paper, choose answers with keyboard-accessible controls, move between questions, review or change answers, and submit to see the final answer sheet. The demo does not require API keys.
+Open the local URL printed by Vite in Chrome. Select **Start exam**, allow microphone access when prompted, and wait for **Listening for your command** before speaking. The bundled sample paper has three questions.
 
-Microphone access for the later voice workflow requires `localhost` or HTTPS and the learner must grant permission. The current browser speech-recognition option may send audio to a browser-provided cloud service. See the privacy note and offline-engine evaluation in [plan.md](plan.md).
+## Take the practice exam
+
+1. SwaraScribe reads the question and choices. Say **read again** to hear them again.
+2. Say **option A**, **option B**, **option C**, or **option D**. SwaraScribe reads the choice back. Say **yes** to save and advance, **no** to cancel the pending choice, or say another option.
+3. Say **next question**, **previous question**, or **go to question two** to navigate. Returning to an answered question reads the saved answer. Confirm a different choice to replace it.
+4. Say **review answers** to hear saved and unanswered questions. Say **submit exam**, then **yes** to submit and open the answer sheet. Say **no** to return to review.
+
+The microphone waits while SwaraScribe reads aloud. **Turn voice off** stops listening. **Read again**, the answer choices, and the navigation controls also work with a keyboard.
+
+## Speech and privacy
+
+SwaraScribe uses the browser's Web Speech API. Speech recognition transcribes English commands, with `en-IN` as the recognition locale. The browser chooses the recognition backend and may send audio to its cloud service. The app needs no API key or separately configured model. Browser speech synthesis reads questions and prompts, preferring an installed local English voice when available. Microphone access requires `localhost` or HTTPS.
+
+## Verify
+
+`npm run build` type-checks and bundles the app. On Node.js 22.18 or newer, run `node --test tests/commands.test.mjs` to check the voice command parser. For a microphone check, try **read again**, select and correct an answer, review, and confirm submission in Chrome on the local URL.
 
 ## Project workflow
 
