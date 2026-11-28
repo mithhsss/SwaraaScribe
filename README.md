@@ -14,7 +14,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. The current milestone is the project foundation. The next milestone adds the accessible learner interface and keyboard flow. The demo will use a bundled three-question sample paper and will not require API keys.
+Open the local URL printed by Vite. The project foundation and accessible learner interface are in place. The learner can open the bundled three-question paper, choose answers with keyboard-accessible controls, move between questions, review or change answers, and submit to see the final answer sheet. The demo does not require API keys.
 
 Microphone access for the later voice workflow requires `localhost` or HTTPS and the learner must grant permission. The current browser speech-recognition option may send audio to a browser-provided cloud service. See the privacy note and offline-engine evaluation in [plan.md](plan.md).
 
