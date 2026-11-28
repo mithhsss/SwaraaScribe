@@ -4,6 +4,7 @@ import { papers, sciencePaper, sciencePathQuiz } from "./exam/papers";
 import type { Paper } from "./exam/papers";
 import { loadLessonProgress, missedLessons, saveLessonProgress, scienceLessons } from "./learning/science";
 import { lessonList, pathTitle, practiceChoices } from "./learning/views";
+import { videoHelp, videoMarkup, videoTitle, videoTranscript } from "./learning/video";
 import { parseCommand } from "./voice/commands";
 import type { Command, OptionKey } from "./voice/commands";
 import { WebSpeechEngine } from "./voice/webSpeech";
@@ -23,7 +24,7 @@ let attempt = newAttempt();
 let answers = attempt.answers;
 const attempts = new Map([...papers, sciencePathQuiz].map((test) => [test.id, loadAttempt(test)]));
 let storageAvailable = true;
-type LearningScreen = "learn" | "paths" | "lesson" | "example" | "practice" | "feedback" | "missed";
+type LearningScreen = "learn" | "paths" | "lesson" | "example" | "practice" | "feedback" | "missed" | "video";
 type LessonSource = "learn" | "paths" | "missed";
 type Screen = "start" | "tests" | "question" | "review" | "submit" | "submitted" | LearningScreen;
 let screen: Screen = "start";
@@ -120,6 +121,7 @@ function testsPrompt(): string {
 }
 
 function showTests(prefix = "", readWithoutVoice = false): void {
+  pauseLessonVideo();
   screen = "tests";
   pendingOption = undefined;
   renderTests();
@@ -136,6 +138,7 @@ function openTest(index: number): void {
 }
 
 function openPaper(selected: Paper): void {
+  pauseLessonVideo();
   paper = selected;
   questions = paper.questions;
   const saved = attempts.get(paper.id);
@@ -162,6 +165,7 @@ function pathQuizAction(): string {
 }
 
 function showLearning(next: LearningScreen, readWithoutVoice = false): void {
+  pauseLessonVideo();
   screen = next;
   pendingOption = undefined;
   renderLearning(next);
@@ -221,6 +225,84 @@ function practiceFeedback(): string {
 
 function canReviewMissed(): boolean {
   return paper.id === sciencePaper.id || paper.id === sciencePathQuiz.id;
+}
+
+function lessonVideo(): HTMLVideoElement | null {
+  return app.querySelector<HTMLVideoElement>("#lesson-video");
+}
+
+function pauseLessonVideo(): void {
+  lessonVideo()?.pause();
+}
+
+function setVideoStatus(message: string): void {
+  const status = app.querySelector("#video-status");
+  if (status && status.textContent !== message) status.textContent = message;
+}
+
+async function playLessonVideo(): Promise<void> {
+  const video = lessonVideo();
+  if (!video) return;
+  void prompt("");
+  try {
+    await video.play();
+  } catch (error) {
+    if (video !== lessonVideo() || (error instanceof DOMException && error.name === "AbortError")) return;
+    const message = "Playback could not start. Use the Play button or read the transcript.";
+    setVideoStatus(message);
+    if (voiceEnabled) void prompt(message);
+  }
+}
+
+function rewindLessonVideo(): void {
+  const video = lessonVideo();
+  if (!video) return;
+  if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
+    setVideoStatus("Start the video before rewinding.");
+    void prompt("Start the video before rewinding.");
+    return;
+  }
+  const target = Math.max(0, video.currentTime - 10);
+  video.currentTime = target;
+  const message = target === 0 ? "Rewound to the beginning." : "Rewound ten seconds.";
+  setVideoStatus(message);
+  void prompt(video.paused ? message : "");
+}
+
+function readVideoTranscript(): void {
+  pauseLessonVideo();
+  const transcript = app.querySelector<HTMLElement>("#lesson-transcript");
+  if (transcript) transcript.hidden = false;
+  app.querySelector("#video-transcript")?.setAttribute("aria-expanded", "true");
+  transcript?.focus();
+  void prompt(videoTranscript, true);
+}
+
+function bindVideoControls(): void {
+  const video = lessonVideo();
+  const play = app.querySelector<HTMLButtonElement>("#video-play");
+  if (!video || !play) return;
+
+  const updatePlayback = () => {
+    play.textContent = video.paused ? "Play" : "Pause";
+    setVideoStatus(video.ended ? "Video ended." : video.paused ? "Video paused." : "Video playing.");
+  };
+  video.addEventListener("play", () => {
+    if (video !== lessonVideo()) return;
+    updatePlayback();
+    if (voiceStatus === "Reading aloud…") void prompt("");
+  });
+  video.addEventListener("pause", () => {
+    if (video === lessonVideo()) updatePlayback();
+  });
+  video.addEventListener("ended", updatePlayback);
+  video.addEventListener("error", () => setVideoStatus("The video could not load. The transcript is available."));
+  play.addEventListener("click", () => {
+    if (video.paused) void playLessonVideo();
+    else video.pause();
+  });
+  app.querySelector("#video-rewind")?.addEventListener("click", rewindLessonVideo);
+  app.querySelector("#video-transcript")?.addEventListener("click", readVideoTranscript);
 }
 
 function exitQuiz(): void {
@@ -283,7 +365,9 @@ function screenPrompt(): string {
       return `${pathTitle} learning path. ${pathProgress()} ${action} ${lessonNames()} You can also choose a lesson by number.`;
     }
     case "lesson":
-      return `${lesson.title}. ${lesson.explanation} Say give me an example, try a question, or next lesson.`;
+      return `${lesson.title}. ${lesson.explanation} Say give me an example, try a question, or next lesson.${lesson.id === "evaporation" ? " Say watch video for the narrated clip." : ""}`;
+    case "video":
+      return `${videoTitle}. ${videoHelp}`;
     case "example":
       return `Here’s an example. ${lesson.example} Say try a question or explain again.`;
     case "practice":
@@ -324,7 +408,8 @@ async function prompt(message: string, readWithoutVoice = false): Promise<void> 
   if (activeListening) await activeListening;
   if (turn !== speechTurn) return;
 
-  if (voiceEnabled || readWithoutVoice) {
+  if (message && (voiceEnabled || readWithoutVoice)) {
+    pauseLessonVideo();
     setVoiceStatus("Reading aloud…");
     const spoken = await voice.speak(message);
     if (turn !== speechTurn) return;
@@ -358,6 +443,10 @@ async function prompt(message: string, readWithoutVoice = false): Promise<void> 
     const command = result.kind === "heard" && (result.confidence === 0 || result.confidence >= 0.45)
       ? parseCommand(result.transcript, screen === "tests")
       : undefined;
+    const video = lessonVideo();
+    if (video && !video.paused && command?.kind !== "videoPause" && command?.kind !== "videoRewind"
+      && command?.kind !== "videoPlay" && command?.kind !== "backToLesson" && command?.kind !== "videoTranscript"
+      && command?.kind !== "stop") continue;
     if (command) handleCommand(command);
     else void prompt(`I didn’t catch that. Please say it again. ${commandHint()}`);
     return;
@@ -365,6 +454,7 @@ async function prompt(message: string, readWithoutVoice = false): Promise<void> 
 }
 
 function commandHint(): string {
+  if (screen === "video") return videoHelp;
   if (screen === "start") return "Say learn, learning paths, or quiz.";
   if (screen === "learn" || screen === "missed") return "Say lesson followed by its number.";
   if (screen === "paths") return "Say continue my path or choose a lesson number.";
@@ -421,8 +511,33 @@ function handleLearningCommand(command: Command): boolean {
     else void prompt(commandHint());
     return true;
   }
+  if (screen === "video") {
+    switch (command.kind) {
+      case "videoPlay": void playLessonVideo(); break;
+      case "videoPause":
+        pauseLessonVideo();
+        void prompt("Video paused. Say play to resume.");
+        break;
+      case "videoRewind": rewindLessonVideo(); break;
+      case "videoTranscript": readVideoTranscript(); break;
+      case "backToLesson":
+      case "explain": showLearning("lesson"); break;
+      case "practice": showLearning("practice"); break;
+      default: void prompt(videoHelp);
+    }
+    return true;
+  }
   if (screen !== "lesson" && screen !== "example" && screen !== "practice" && screen !== "feedback") return false;
   switch (command.kind) {
+    case "video":
+    case "videoPlay":
+      if (scienceLessons[lessonIndex].id === "evaporation") {
+        showLearning("video");
+        if (command.kind === "videoPlay") void playLessonVideo();
+      } else {
+        void prompt("The narrated video is in the evaporation lesson.");
+      }
+      break;
     case "explain": showLearning("lesson"); break;
     case "example": showLearning("example"); break;
     case "practice": showLearning("practice"); break;
@@ -463,7 +578,8 @@ function handleCommand(command: Command): void {
     return;
   }
   if (command.kind === "results" &&
-    (screen === "missed" || (lessonSource === "missed" && ["lesson", "example", "practice", "feedback"].includes(screen)))) {
+    (screen === "missed" || (lessonSource === "missed" && ["lesson", "example", "practice", "feedback", "video"].includes(screen)))) {
+    pauseLessonVideo();
     screen = "submitted";
     renderSubmitted();
     void prompt(screenPrompt());
@@ -566,6 +682,7 @@ function enableVoiceFromStart(): void {
 }
 
 function showHome(): void {
+  pauseLessonVideo();
   screen = "start";
   pendingOption = undefined;
   renderStart();
@@ -664,6 +781,9 @@ function renderLearning(view: LearningScreen): void {
     body = missed.length
       ? `<p>Revisit lessons linked to incorrect or unanswered questions.</p>${lessonList(missed, completedLessons)}`
       : "<p>You answered all the science questions correctly.</p>";
+  } else if (view === "video") {
+    title = videoTitle;
+    body = videoMarkup();
   } else {
     if (view === "lesson") body = `<p class="lesson-text">${lesson.explanation}</p>`;
     if (view === "example") body = `<h2>Example</h2><p class="lesson-text">${lesson.example}</p>`;
@@ -675,12 +795,15 @@ function renderLearning(view: LearningScreen): void {
     const controls = [
       view !== "practice" ? action(practiceLabel, () => showLearning("practice"), true) : "",
       view === "lesson" ? action("Give me an example", () => showLearning("example")) : action("Explain again", () => showLearning("lesson")),
+      view === "lesson" && lesson.id === "evaporation" ? action("Watch video", () => showLearning("video")) : "",
       view !== "practice" ? action(nextLabel, () => moveLesson(1)) : "",
     ].join("");
     body += `<div class="voice-actions learning-next">${controls}</div>`;
   }
 
-  const back = view === "missed"
+  const back = view === "video"
+    ? action("Back to lesson", () => showLearning("lesson"))
+    : view === "missed"
     ? action("Back to results", () => handleCommand({ kind: "results" }))
     : view === "learn" || view === "paths"
       ? action("Home", showHome)
@@ -694,6 +817,7 @@ function renderLearning(view: LearningScreen): void {
   </section>`;
   app.querySelector<HTMLElement>("#learning-title")?.focus();
   bindVoiceControls();
+  if (view === "video") bindVideoControls();
   app.querySelectorAll<HTMLButtonElement>("[data-learning-action]").forEach((button) => {
     const handler = actions.get(button.dataset.learningAction ?? "");
     if (handler) button.addEventListener("click", handler);

@@ -158,3 +158,23 @@
   background: var(--paper);
   text-align: left;
 }
+
+.lesson-media video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #163836;
+  border-radius: 14px;
+}
+
+.lesson-media #lesson-transcript {
+  margin-top: 18px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  line-height: 1.65;
+}
+
+.lesson-media #lesson-transcript h2 {
+  margin-top: 0;
+}

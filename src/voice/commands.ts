@@ -7,7 +7,8 @@ export type Command =
   | { kind: "lesson"; lesson: number }
   | { kind: "repeat" | "next" | "previous" | "review" | "submit" | "yes" | "no" | "change" | "stop"
       | "flag" | "unflag" | "flagged" | "nextFlagged" | "progress" | "tests" | "help" | "pause"
-      | "home" | "learn" | "paths" | "continuePath" | "explain" | "example" | "practice" | "pathQuiz" | "missed" | "results" };
+      | "home" | "learn" | "paths" | "continuePath" | "explain" | "example" | "practice" | "pathQuiz" | "missed" | "results"
+      | "video" | "videoPlay" | "videoPause" | "videoRewind" | "videoTranscript" | "backToLesson" };
 
 const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ...["read again", "repeat", "repeat the question", "read the question", "repeat the options"].map((text) => [text, "repeat"] as const),
@@ -37,6 +38,12 @@ const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ["start path quiz", "pathQuiz"], ["take path quiz", "pathQuiz"], ["start the path quiz", "pathQuiz"],
   ["review what i missed", "missed"], ["review missed topics", "missed"], ["back to results", "results"],
   ["open quiz", "tests"], ["quiz", "tests"],
+  ["open video", "video"], ["watch video", "video"], ["watch the video", "video"],
+  ["play", "videoPlay"], ["play video", "videoPlay"], ["play the video", "videoPlay"], ["resume video", "videoPlay"],
+  ["pause", "videoPause"], ["pause video", "videoPause"], ["pause the video", "videoPause"],
+  ["rewind", "videoRewind"], ["rewind ten seconds", "videoRewind"], ["rewind 10 seconds", "videoRewind"],
+  ["read transcript", "videoTranscript"], ["read the transcript", "videoTranscript"],
+  ["back to lesson", "backToLesson"], ["return to lesson", "backToLesson"],
 ]);
 
 const options: ReadonlyMap<string, OptionKey> = new Map([

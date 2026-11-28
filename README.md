@@ -25,6 +25,12 @@ Open the local URL printed by Vite in Chrome. Select **Start test**, allow micro
 
 The lessons and feedback are bundled content. They use the same speech recognition and read-aloud controls as the quiz.
 
+### Watch the evaporation video
+
+In **Learn**, open **lesson two** and say **watch video**. Say **play**, **pause**, or **rewind ten seconds** to control the narrated clip. Say **read transcript** to pause playback and hear the transcript, or **back to lesson** to continue studying. English captions are available from the player's controls.
+
+The clip, captions, and transcript ship with the app. Voice commands remain active during video playback, so headphones help keep the narration out of the microphone. While the app itself reads a prompt or transcript, it pauses video playback and speech recognition. If Chrome blocks voice-initiated playback, use the keyboard-accessible **Play** button.
+
 ## Take the practice exam
 
 1. SwaraScribe announces the schedule. Say **test one**, **test two**, or **test three** to open a paper.

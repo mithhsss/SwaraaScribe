@@ -1,0 +1,25 @@
+{
+  "title": "Why a puddle disappears",
+  "scenes": [
+    {
+      "heading": "A puddle after the rain",
+      "label": "Liquid water collects on the ground.",
+      "narration": "After the rain, a puddle sits on the ground. Later, the puddle is smaller, even though nobody wiped it up."
+    },
+    {
+      "heading": "Water enters the air",
+      "label": "Liquid water becomes water vapour.",
+      "narration": "At the surface of the puddle, some liquid water changes into a gas called water vapour. It mixes with the surrounding air."
+    },
+    {
+      "heading": "The puddle gets smaller",
+      "label": "This change is called evaporation.",
+      "narration": "As more water enters the air, less liquid is left in the puddle. This change from liquid to gas at the surface is called evaporation."
+    },
+    {
+      "heading": "Water can evaporate without boiling",
+      "label": "A wet shirt dries on a clothesline for the same reason.",
+      "narration": "Water does not have to boil to evaporate. The same change happens when a wet shirt dries on a clothesline."
+    }
+  ]
+}

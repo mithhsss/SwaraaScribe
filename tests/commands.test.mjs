@@ -56,3 +56,14 @@ test("recognizes learning navigation and keeps lesson choice distinct from quiz 
     assert.deepEqual(parseCommand(phrase), { kind });
   }
 });
+
+test("recognizes media controls without changing the exam pause command", () => {
+  for (const [phrase, kind] of [
+    ["watch video", "video"], ["play", "videoPlay"], ["pause", "videoPause"],
+    ["rewind ten seconds", "videoRewind"], ["rewind 10 seconds", "videoRewind"],
+    ["read transcript", "videoTranscript"], ["back to lesson", "backToLesson"],
+    ["pause test", "pause"],
+  ]) {
+    assert.deepEqual(parseCommand(phrase), { kind });
+  }
+});
