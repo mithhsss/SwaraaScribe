@@ -27,3 +27,20 @@ test("recognizes question numbers and rejects ambiguous phrases", () => {
     assert.equal(parseCommand(phrase), undefined);
   }
 });
+
+test("selects a test by number while preserving numeric answer choices inside exams", () => {
+  assert.deepEqual(parseCommand("start test two", true), { kind: "test", test: 2 });
+  assert.deepEqual(parseCommand("three", true), { kind: "test", test: 3 });
+  assert.deepEqual(parseCommand("three"), { kind: "option", option: "C" });
+  assert.deepEqual(parseCommand("test 4"), { kind: "test", test: 4 });
+});
+
+test("distinguishes marking a question, reviewing answers, and reporting progress", () => {
+  for (const [phrase, kind] of [
+    ["review this", "flag"], ["unflag this", "unflag"], ["review answers", "review"],
+    ["review flagged", "flagged"], ["next flagged", "nextFlagged"],
+    ["how many questions are remaining", "progress"], ["pause test", "pause"], ["back to tests", "tests"],
+  ]) {
+    assert.deepEqual(parseCommand(phrase), { kind });
+  }
+});

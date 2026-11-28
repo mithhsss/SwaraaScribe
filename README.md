@@ -14,16 +14,18 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite in Chrome. Select **Start exam**, allow microphone access when prompted, and wait for **Listening for your command** before speaking. The bundled sample paper has three questions.
+Open the local URL printed by Vite in Chrome. Select **Start test**, allow microphone access when prompted, and wait for **Listening for your command** before speaking. The demo schedule contains three bundled practice tests.
 
 ## Take the practice exam
 
-1. SwaraScribe reads the question and choices. Say **read again** to hear them again.
-2. Say **option A**, **option B**, **option C**, or **option D**. SwaraScribe reads the choice back. Say **yes** to save and advance, **no** to cancel the pending choice, or say another option.
-3. Say **next question**, **previous question**, or **go to question two** to navigate. Returning to an answered question reads the saved answer. Confirm a different choice to replace it.
-4. Say **review answers** to hear saved and unanswered questions. Say **submit exam**, then **yes** to submit and open the answer sheet. Say **no** to return to review.
+1. SwaraScribe announces the schedule. Say **test one**, **test two**, or **test three** to open a paper.
+2. Listen to the question and choices. Say **read again** to repeat them. Say **option A**, **option B**, **option C**, or **option D**, then **yes** to save and advance, **no** to cancel, or another option.
+3. Say **review this** to flag the question, or **unflag this** to clear the flag. Say **how many questions are remaining** for the total, unanswered count, and flagged count. The sidebar shows each question’s status and lets you jump with a click or the keyboard.
+4. Say **review answers** to hear the whole paper summary, **review flagged** to open the first flagged question, or **next flagged** to cycle through them. **Go to question two** jumps directly to a question.
+5. Say **pause test** to return to the schedule. Confirmed answers, flags, and question position are saved in this browser. Choose the same test to resume.
+6. Say **submit exam**, then **yes** to submit. You can reopen submitted sheets from the schedule and download them as text. Say **back to tests** to return to the schedule.
 
-The microphone waits while SwaraScribe reads aloud. **Turn voice off** stops listening. **Read again**, the answer choices, and the navigation controls also work with a keyboard.
+The microphone waits while SwaraScribe reads aloud and quietly reopens when a listening window ends without speech. **Turn voice off** stops listening. All exam actions have keyboard controls. Progress is stored per paper in this browser. The bundled schedule is for demonstration, and clearing site data clears its local attempts.
 
 ## Speech and privacy
 
@@ -31,7 +33,11 @@ SwaraScribe uses the browser's Web Speech API. Speech recognition transcribes En
 
 ## Verify
 
-`npm run build` type-checks and bundles the app. On Node.js 22.18 or newer, run `node --test tests/commands.test.mjs` to check the voice command parser. For a microphone check, try **read again**, select and correct an answer, review, and confirm submission in Chrome on the local URL.
+`npm run build` type-checks and bundles the app. On Node.js 22.18 or newer, run `node --test tests/*.test.mjs`. For a microphone check, choose **test two**, flag a question, ask for the remaining count, answer and confirm, pause, then resume and submit in Chrome on the local URL.
+
+## Design references
+
+Question flags, direct navigation, an unanswered summary, and saved attempts follow patterns documented in [Moodle Quiz](https://docs.moodle.org/503/en/Using_Quiz). The keyboard controls, focus order, and live status text draw on [W3C accessibility guidance](https://www.w3.org/WAI/fundamentals/accessibility-principles/) and [WCAG guidance for status messages](https://www.w3.org/WAI/WCAG21/Understanding/status-messages).
 
 ## Project workflow
 

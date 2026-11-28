@@ -120,13 +120,22 @@ export class WebSpeechEngine {
   speak(message: string): Promise<boolean> {
     if (!("speechSynthesis" in window)) return Promise.resolve(false);
     const synthesis = window.speechSynthesis;
+    const sentences = message.match(/[^.!?]+[.!?]*/g) ?? [message];
+    const chunks: string[] = [];
+    for (const sentence of sentences) {
+      const previous = chunks.at(-1);
+      if (previous && previous.length + sentence.length <= 160) {
+        chunks[chunks.length - 1] = previous + sentence;
+      } else {
+        chunks.push(sentence.trimStart());
+      }
+    }
+
     return new Promise((resolve) => {
-      const utterance = new SpeechSynthesisUtterance(message);
       const voices = synthesis.getVoices();
-      utterance.voice = voices.find((voice) => voice.lang === "en-IN" && voice.localService)
+      const preferredVoice = voices.find((voice) => voice.lang === "en-IN" && voice.localService)
         ?? voices.find((voice) => voice.lang.startsWith("en") && voice.localService) ?? null;
-      utterance.lang = utterance.voice?.lang ?? "en-IN";
-      utterance.rate = 0.95;
+      let timer: number;
       const finish = (spoken: boolean) => {
         if (this.cancelSpeaking !== cancel) return;
         window.clearTimeout(timer);
@@ -137,11 +146,24 @@ export class WebSpeechEngine {
         finish(false);
         synthesis.cancel();
       };
-      const timer = window.setTimeout(cancel, Math.max(15_000, message.length * 180));
       this.cancelSpeaking = cancel;
-      utterance.onend = () => finish(true);
-      utterance.onerror = () => finish(false);
-      synthesis.speak(utterance);
+      const speakChunk = (index: number) => {
+        if (this.cancelSpeaking !== cancel) return;
+        window.clearTimeout(timer);
+        if (index === chunks.length) {
+          finish(true);
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(chunks[index]);
+        utterance.voice = preferredVoice;
+        utterance.lang = utterance.voice?.lang ?? "en-IN";
+        utterance.rate = 0.95;
+        timer = window.setTimeout(cancel, Math.max(15_000, chunks[index].length * 180));
+        utterance.onend = () => speakChunk(index + 1);
+        utterance.onerror = () => finish(false);
+        synthesis.speak(utterance);
+      };
+      speakChunk(0);
     });
   }
 }
