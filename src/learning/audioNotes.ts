@@ -21,7 +21,7 @@ interface AudioOptions {
   root: HTMLElement;
   voiceControls: () => string;
   bindVoiceControls: () => void;
-  speak: (message: string, readWithoutVoice?: boolean) => Promise<void>;
+  speak: (message: string, readWithoutVoice?: boolean, error?: boolean) => Promise<void>;
   home: () => void;
 }
 
@@ -208,10 +208,10 @@ export class AudioNotes {
     void this.options.speak(message, readWithoutVoice);
   }
 
-  private notify(message: string): void {
+  private notify(message: string, error = false): void {
     const status = this.element("#audio-status");
     if (status) status.textContent = message;
-    this.say(message);
+    void this.options.speak(message, false, error);
   }
 
   private element<T extends HTMLElement = HTMLElement>(selector: string): T | null {
@@ -310,7 +310,7 @@ export class AudioNotes {
       } else this.notify("You’ve finished this topic. Say next topic when you’re ready.");
     });
     audio.addEventListener("error", () => {
-      if (this.audio === audio) this.notify("This recording could not load. A transcript is available.");
+      if (this.audio === audio) this.notify("This recording could not load. A transcript is available.", true);
     });
 
     this.element("#audio-title")?.focus();
@@ -365,7 +365,7 @@ export class AudioNotes {
       await audio.play();
     } catch (error) {
       if (this.audio !== audio || (error instanceof DOMException && error.name === "AbortError")) return;
-      this.notify("Playback could not start. Use the Play button or open the transcript.");
+      this.notify("Playback could not start. Use the Play button or open the transcript.", true);
     }
   }
 

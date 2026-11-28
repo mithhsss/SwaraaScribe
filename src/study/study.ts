@@ -19,7 +19,7 @@ interface StudyOptions {
   root: HTMLElement;
   voiceControls: () => string;
   bindVoiceControls: () => void;
-  speak: (message: string, readWithoutVoice?: boolean) => Promise<void>;
+  speak: (message: string, readWithoutVoice?: boolean, error?: boolean) => Promise<void>;
   home: () => void;
 }
 
@@ -343,7 +343,7 @@ export class PdfStudy {
         "Choose a PDF", "This PDF", "The sample PDF",
       ].some((prefix) => error.message.startsWith(prefix)) ? error.message : "Could not read this PDF. Try a different text-based PDF.";
       this.status(message);
-      this.say(message);
+      void this.options.speak(message, false, true);
     } finally {
       if (this.loading === controller) {
         this.loading = undefined;
@@ -473,7 +473,8 @@ export class PdfStudy {
   }
 
   private answerPractice(option: OptionKey): void {
-    if (!this.practicing || option === "D") return;
+    if (!this.practicing) return;
+    if (option === "D") { this.say("Choose option A, B, or C."); return; }
     const chapter = storyChapters[this.pageIndex];
     const correct = option === chapter.correct;
     const done = correct || ++this.practiceAttempts >= 2;

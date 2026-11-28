@@ -117,7 +117,7 @@ export class WebSpeechEngine {
     });
   }
 
-  speak(message: string): Promise<boolean> {
+  speak(message: string, rate: number): Promise<boolean> {
     if (!("speechSynthesis" in window)) return Promise.resolve(false);
     const synthesis = window.speechSynthesis;
     const sentences = message.match(/[^.!?]+[.!?]*/g) ?? [message];
@@ -157,7 +157,7 @@ export class WebSpeechEngine {
         const utterance = new SpeechSynthesisUtterance(chunks[index]);
         utterance.voice = preferredVoice;
         utterance.lang = utterance.voice?.lang ?? "en-IN";
-        utterance.rate = 0.95;
+        utterance.rate = rate;
         timer = window.setTimeout(cancel, Math.max(15_000, chunks[index].length * 180));
         utterance.onend = () => speakChunk(index + 1);
         utterance.onerror = () => finish(false);

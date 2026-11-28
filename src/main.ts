@@ -7,6 +7,8 @@ import { PdfStudy } from "./study/study";
 import { parseCommand } from "./voice/commands";
 import type { Command, OptionKey } from "./voice/commands";
 import { WebSpeechEngine } from "./voice/webSpeech";
+import { loadVoicePreferences, saveVoicePreferences, speechRates } from "./voice/preferences";
+import type { VoicePreferences } from "./voice/preferences";
 
 const appElement = document.querySelector<HTMLElement>("#app");
 
@@ -17,6 +19,8 @@ if (!appElement) {
 const app: HTMLElement = appElement;
 
 const voice = new WebSpeechEngine();
+let preferences = loadVoicePreferences(localStorage);
+const announcementTimers = new Map<string, number>();
 let paper = papers[0];
 let questions = paper.questions;
 let attempt = newAttempt();
@@ -83,12 +87,25 @@ function syncVoiceButton(): void {
 function voiceControls(): string {
   return `
     <div class="voice-controls">
+      <details id="voice-settings" ${preferences ? "" : "open"}>
+        <summary>${preferences ? "Voice settings" : "Choose how SwaraScribe speaks"}</summary>
+        <form id="voice-preferences">
+          <fieldset>
+            <legend>Prompt output</legend>
+            <label><input type="radio" name="output" value="voice" required ${preferences?.mode === "voice" ? "checked" : ""}> SwaraScribe voice</label>
+            <label><input type="radio" name="output" value="reader" required ${preferences?.mode === "reader" ? "checked" : ""}> My screen reader</label>
+          </fieldset>
+          <label for="speech-rate">SwaraScribe speech rate</label>
+          <select id="speech-rate" name="rate">${speechRates.map((rate) => `<option value="${rate}" ${rate === (preferences?.rate ?? 1) ? "selected" : ""}>${rate}×</option>`).join("")}</select>
+          <button class="text-button" type="submit">Save voice settings</button>
+        </form>
+      </details>
       <div class="voice-actions">
         ${screen === "start" ? "" : '<button type="button" class="secondary-button" id="read-again">Read again</button>'}
         <button type="button" class="text-button" id="voice-toggle" ${voice.canListen ? "" : "hidden"}></button>
         <button type="button" class="text-button" id="stop-audio">Stop audio</button>
       </div>
-      <p id="voice-status" role="status"></p>
+      <p id="voice-status" role="status" aria-atomic="true"></p>
     </div>
   `;
 }
@@ -98,6 +115,20 @@ function bindVoiceControls(): void {
   if (heading) document.title = `${heading} | SwaraScribe`;
   syncVoiceButton();
   setVoiceStatus(voiceStatus);
+  app.querySelector<HTMLFormElement>("#voice-preferences")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const values = new FormData(form);
+    const mode = values.get("output");
+    const rate = speechRates.find((item) => item === Number(values.get("rate")));
+    if ((mode !== "voice" && mode !== "reader") || rate === undefined) return;
+    preferences = { mode, rate } satisfies VoicePreferences;
+    const saved = saveVoicePreferences(localStorage, preferences);
+    const message = `${mode === "reader" ? "My screen reader" : "SwaraScribe voice"} selected. SwaraScribe speech rate ${rate} times. ${saved ? "Settings saved." : "Settings apply for this visit."}`;
+    const summary = app.querySelector("details#voice-settings summary");
+    if (summary) summary.textContent = "Voice settings";
+    void prompt(message, true);
+  });
   app.querySelector("#read-again")?.addEventListener("click", () => {
     void prompt(repeatPrompt(), true);
   });
@@ -123,6 +154,18 @@ function stopVoice(message: string): void {
   voice.stopSpeaking();
   syncVoiceButton();
   setVoiceStatus(message);
+}
+
+function announce(message: string, error = false): void {
+  const id = error ? "app-error" : "app-announcement";
+  const region = document.getElementById(id);
+  if (!region) return;
+  window.clearTimeout(announcementTimers.get(id));
+  region.textContent = "";
+  announcementTimers.set(id, window.setTimeout(() => {
+    region.textContent = message;
+    announcementTimers.delete(id);
+  }, 50));
 }
 
 function persistAttempt(): void {
@@ -290,22 +333,30 @@ function repeatPrompt(): string {
   return screenPrompt();
 }
 
-async function prompt(message: string, readWithoutVoice = false): Promise<void> {
+async function prompt(message: string, readWithoutVoice = false, error = false): Promise<void> {
   const turn = ++speechTurn;
+  for (const timer of announcementTimers.values()) window.clearTimeout(timer);
+  announcementTimers.clear();
   voice.stopListening();
   voice.stopSpeaking();
   if (activeListening) await activeListening;
   if (turn !== speechTurn) return;
 
-  if (message && (voiceEnabled || readWithoutVoice)) {
+  if (message && preferences?.mode === "reader") {
+    announce(message, error);
+  } else if (message && (voiceEnabled || readWithoutVoice)) {
     audioNotes.pause();
     setVoiceStatus("Reading aloud…");
-    const spoken = await voice.speak(message);
+    const spoken = await voice.speak(message, preferences?.rate ?? 1);
     if (turn !== speechTurn) return;
     if (!spoken) {
-      stopVoice("Read aloud is unavailable. Check your browser audio settings or use the exam controls.");
+      const error = "Read aloud is unavailable. Check your browser audio settings or use the keyboard controls.";
+      stopVoice(error);
+      announce(error, true);
       return;
     }
+  } else if (message) {
+    announce(message, error);
   }
 
   if (!voiceEnabled) {
@@ -328,7 +379,9 @@ async function prompt(message: string, readWithoutVoice = false): Promise<void> 
     if (result.kind === "error") {
       stopVoice(result.message);
       audioNotes.pause();
-      void voice.speak(`${result.message} Use the Start voice button to try again, or use keyboard controls.`);
+      const message = `${result.message} Use the Start voice button to try again, or use keyboard controls.`;
+      if (preferences?.mode === "reader") announce(message, true);
+      else void voice.speak(message, preferences?.rate ?? 1).then((spoken) => { if (!spoken) announce(message, true); });
       return;
     }
     const transcript = result.kind === "heard" && (result.confidence === 0 || result.confidence >= 0.45)
@@ -606,27 +659,27 @@ function showHome(): void {
   screen = "start";
   pendingOption = undefined;
   renderStart();
-  if (voiceEnabled) void prompt(screenPrompt());
+  void prompt(screenPrompt());
 }
 
 function renderStart(): void {
   app.innerHTML = `
     <section class="welcome" aria-labelledby="welcome-title">
       <div class="brand-mark" aria-hidden="true">S</div>
-      <h1 id="welcome-title">SwaraScribe</h1>
+      <h1 id="welcome-title" tabindex="-1">SwaraScribe</h1>
       <p class="intro">Follow an audio lesson, explore the study library, or take a practice quiz.</p>
       ${voiceControls()}
-      <div class="voice-actions">
+      <nav class="voice-actions" aria-label="Learning sections">
         <button class="secondary-button" id="open-paths">Learning Paths</button>
         <button class="secondary-button" id="start-exam">Quizzes</button>
         <button class="secondary-button" id="open-pdf">Study Library</button>
         <button class="secondary-button" id="open-learn">Learn Independently</button>
         <button class="secondary-button" id="open-listen-later">Listen Later</button>
-      </div>
+      </nav>
       <p class="hint">Allow microphone access to use voice commands. You can also use the keyboard.</p>
     </section>
   `;
-  (app.querySelector<HTMLButtonElement>("#voice-toggle:not([hidden])") ?? app.querySelector<HTMLButtonElement>("#open-learn"))?.focus();
+  app.querySelector<HTMLElement>("#welcome-title")?.focus();
   bindVoiceControls();
   app.querySelector("#open-listen-later")?.addEventListener("click", () => {
     showAudioNotes("saved");
@@ -822,6 +875,7 @@ function downloadAnswerSheet(): void {
   link.href = url;
   link.download = `${paper.id}-answer-sheet.txt`;
   link.click();
+  void prompt("Answer sheet download started.");
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
