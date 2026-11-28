@@ -1,6 +1,9 @@
 import "./style.css";
 import { loadAttempt, newAttempt, saveAttempt } from "./exam/attempt";
-import { papers } from "./exam/papers";
+import { papers, sciencePaper, sciencePathQuiz } from "./exam/papers";
+import type { Paper } from "./exam/papers";
+import { loadLessonProgress, missedLessons, saveLessonProgress, scienceLessons } from "./learning/science";
+import { lessonList, pathTitle, practiceChoices } from "./learning/views";
 import { parseCommand } from "./voice/commands";
 import type { Command, OptionKey } from "./voice/commands";
 import { WebSpeechEngine } from "./voice/webSpeech";
@@ -18,10 +21,17 @@ let paper = papers[0];
 let questions = paper.questions;
 let attempt = newAttempt();
 let answers = attempt.answers;
-const attempts = new Map(papers.map((test) => [test.id, loadAttempt(test)]));
+const attempts = new Map([...papers, sciencePathQuiz].map((test) => [test.id, loadAttempt(test)]));
 let storageAvailable = true;
-type Screen = "start" | "tests" | "question" | "review" | "submit" | "submitted";
+type LearningScreen = "learn" | "paths" | "lesson" | "example" | "practice" | "feedback" | "missed";
+type LessonSource = "learn" | "paths" | "missed";
+type Screen = "start" | "tests" | "question" | "review" | "submit" | "submitted" | LearningScreen;
 let screen: Screen = "start";
+const lessonIndices = scienceLessons.map((_, index) => index);
+const completedLessons = loadLessonProgress();
+let lessonIndex = 0;
+let lessonSource: LessonSource = "learn";
+let practiceChoice: OptionKey = "A";
 let currentIndex = 0;
 let pendingOption: OptionKey | undefined;
 let voiceEnabled = false;
@@ -122,6 +132,10 @@ function openTest(index: number): void {
     void prompt(`Choose a test from one to ${papers.length}.`);
     return;
   }
+  openPaper(selected);
+}
+
+function openPaper(selected: Paper): void {
   paper = selected;
   questions = paper.questions;
   const saved = attempts.get(paper.id);
@@ -135,6 +149,83 @@ function openTest(index: number): void {
   } else {
     showQuestion(currentIndex, `${saved ? "Resuming" : "Starting"} ${paper.title}. `);
   }
+}
+
+function pathProgress(): string {
+  return `${completedLessons.size} of ${scienceLessons.length} lessons practised.`;
+}
+
+function pathQuizAction(): string {
+  const saved = attempts.get(sciencePathQuiz.id);
+  if (saved?.submittedAt) return "View path quiz results";
+  return saved ? "Resume path quiz" : "Start path quiz";
+}
+
+function showLearning(next: LearningScreen, readWithoutVoice = false): void {
+  screen = next;
+  pendingOption = undefined;
+  renderLearning(next);
+  void prompt(screenPrompt(), readWithoutVoice);
+}
+
+function openLesson(index: number, source: LessonSource = lessonSource): void {
+  if (!scienceLessons[index]) {
+    void prompt(`Choose a lesson from one to ${scienceLessons.length}.`);
+    return;
+  }
+  if (source === "missed" && !missedLessons(answers).includes(index)) {
+    void prompt("That lesson is outside this quiz review. Say browse lessons to find it.");
+    return;
+  }
+  lessonIndex = index;
+  lessonSource = source;
+  showLearning("lesson");
+}
+
+function openPathQuiz(): void {
+  if (completedLessons.size < scienceLessons.length) {
+    void prompt(`${pathProgress()} Answer each lesson’s practice question correctly to unlock the path quiz.`);
+    return;
+  }
+  openPaper(sciencePathQuiz);
+}
+
+function continuePath(): void {
+  const next = scienceLessons.findIndex((lesson) => !completedLessons.has(lesson.id));
+  if (next >= 0) openLesson(next, "paths");
+  else openPathQuiz();
+}
+
+function moveLesson(offset: number): void {
+  const sequence = lessonSource === "missed" ? missedLessons(answers) : lessonIndices;
+  const next = sequence[sequence.indexOf(lessonIndex) + offset];
+  if (next !== undefined) openLesson(next);
+  else showLearning(lessonSource);
+}
+
+function answerPractice(option: OptionKey): void {
+  practiceChoice = option;
+  const lesson = scienceLessons[lessonIndex];
+  if (option === lesson.practice.answer) {
+    completedLessons.add(lesson.id);
+    saveLessonProgress(completedLessons);
+  }
+  showLearning("feedback");
+}
+
+function practiceFeedback(): string {
+  const { practice } = scienceLessons[lessonIndex];
+  const correct = practiceChoice === practice.answer;
+  return `${correct ? "Correct." : `You chose ${practice.options[practiceChoice]}. The answer is ${practice.options[practice.answer]}.`} ${practice.feedback}`;
+}
+
+function canReviewMissed(): boolean {
+  return paper.id === sciencePaper.id || paper.id === sciencePathQuiz.id;
+}
+
+function exitQuiz(): void {
+  if (paper.id === sciencePathQuiz.id) showLearning("paths");
+  else showTests();
 }
 
 function setFlag(flagged: boolean): void {
@@ -178,7 +269,35 @@ function optionPrompt(option: OptionKey): string {
 }
 
 function screenPrompt(): string {
+  const lesson = scienceLessons[lessonIndex];
+  const lessonNames = () => lessonIndices.map((index) => `Lesson ${index + 1}. ${scienceLessons[index].title}.`).join(" ");
   switch (screen) {
+    case "start":
+      return "SwaraScribe. Say learn, learning paths, or quiz.";
+    case "learn":
+      return `Learn. ${lessonNames()} Say lesson followed by its number.`;
+    case "paths": {
+      const action = completedLessons.size === scienceLessons.length
+        ? `${pathQuizAction()}. Say continue my path to open the quiz.`
+        : "Say continue my path to open your next lesson.";
+      return `${pathTitle} learning path. ${pathProgress()} ${action} ${lessonNames()} You can also choose a lesson by number.`;
+    }
+    case "lesson":
+      return `${lesson.title}. ${lesson.explanation} Say give me an example, try a question, or next lesson.`;
+    case "example":
+      return `Here’s an example. ${lesson.example} Say try a question or explain again.`;
+    case "practice":
+      return `${lesson.practice.question} ${(Object.keys(lesson.practice.options) as OptionKey[]).map(
+        (key) => `Option ${key}, ${lesson.practice.options[key]}.`,
+      ).join(" ")} Say an option.`;
+    case "feedback":
+      return `${practiceFeedback()} ${lessonSource === "paths" ? pathProgress() + " " : ""}Say next lesson, try again, or explain again.`;
+    case "missed": {
+      const missed = missedLessons(answers);
+      return missed.length
+        ? `Topics to revisit. ${missed.map((index) => `Lesson ${index + 1}. ${scienceLessons[index].title}.`).join(" ")} Say lesson followed by its number, or back to results.`
+        : "You answered all the science questions correctly. Say back to results.";
+    }
     case "tests":
       return testsPrompt();
     case "question":
@@ -189,9 +308,7 @@ function screenPrompt(): string {
       return `${progressPrompt()} Say yes to submit or no to return to review.`;
     }
     case "submitted":
-      return `${paper.title} is submitted. ${progressPrompt()} Say back to tests when you're ready.`;
-    default:
-      return "";
+      return `${paper.title} is submitted. ${progressPrompt()} ${canReviewMissed() ? `${scienceScore()} Say review what I missed to revisit lesson topics. ` : ""}${paper.id === sciencePathQuiz.id ? "Say learning paths to return to your path." : "Say back to tests when you’re ready."}`;
   }
 }
 
@@ -248,8 +365,14 @@ async function prompt(message: string, readWithoutVoice = false): Promise<void> 
 }
 
 function commandHint(): string {
+  if (screen === "start") return "Say learn, learning paths, or quiz.";
+  if (screen === "learn" || screen === "missed") return "Say lesson followed by its number.";
+  if (screen === "paths") return "Say continue my path or choose a lesson number.";
+  if (screen === "practice") return "Say option A, B, C, or D.";
+  if (screen === "lesson" || screen === "example") return "Say explain again, give me an example, or try a question.";
+  if (screen === "feedback") return "Say next lesson, try again, or explain again.";
   if (screen === "tests") return "Say test followed by its number, or say read again.";
-  if (screen === "submitted") return "Say back to tests, or say read again.";
+  if (screen === "submitted") return canReviewMissed() ? "Say review what I missed or back to tests." : "Say back to tests or read again.";
   if (screen === "submit") return "Say yes to submit or no to return to review.";
   if (screen === "review") return "Say go to question followed by its number, or say submit exam.";
   if (pendingOption) return "Say yes, no, or another option.";
@@ -292,6 +415,28 @@ function nextQuestion(prefix = ""): void {
   else showQuestion(currentIndex + 1, prefix);
 }
 
+function handleLearningCommand(command: Command): boolean {
+  if (screen === "learn" || screen === "paths" || screen === "missed") {
+    if (command.kind === "lesson") openLesson(command.lesson - 1, screen);
+    else void prompt(commandHint());
+    return true;
+  }
+  if (screen !== "lesson" && screen !== "example" && screen !== "practice" && screen !== "feedback") return false;
+  switch (command.kind) {
+    case "explain": showLearning("lesson"); break;
+    case "example": showLearning("example"); break;
+    case "practice": showLearning("practice"); break;
+    case "option":
+      if (screen === "practice") answerPractice(command.option);
+      else void prompt("Say try a question to start practising.");
+      break;
+    case "next": moveLesson(1); break;
+    case "previous": moveLesson(-1); break;
+    default: void prompt(commandHint());
+  }
+  return true;
+}
+
 function handleCommand(command: Command): void {
   if (command.kind === "stop") {
     stopVoice("Voice commands are off. You can still use the exam controls.");
@@ -301,6 +446,34 @@ function handleCommand(command: Command): void {
     void prompt(repeatPrompt());
     return;
   }
+  if (command.kind === "home") {
+    showHome();
+    return;
+  }
+  if (command.kind === "learn" || command.kind === "paths") {
+    showLearning(command.kind);
+    return;
+  }
+  if (command.kind === "continuePath") {
+    continuePath();
+    return;
+  }
+  if (command.kind === "pathQuiz" && screen === "paths") {
+    openPathQuiz();
+    return;
+  }
+  if (command.kind === "results" &&
+    (screen === "missed" || (lessonSource === "missed" && ["lesson", "example", "practice", "feedback"].includes(screen)))) {
+    screen = "submitted";
+    renderSubmitted();
+    void prompt(screenPrompt());
+    return;
+  }
+  if (command.kind === "tests" && screen !== "question" && screen !== "review" && screen !== "submit") {
+    showTests();
+    return;
+  }
+  if (handleLearningCommand(command)) return;
   if (command.kind === "help") {
     const extra = screen === "question" ? " You can also say review this, how many questions are remaining, or pause test." : "";
     void prompt(commandHint() + extra);
@@ -312,7 +485,7 @@ function handleCommand(command: Command): void {
     return;
   }
   if (screen === "submitted") {
-    if (command.kind === "tests") showTests();
+    if (command.kind === "missed" && canReviewMissed()) showLearning("missed");
     else void prompt(commandHint());
     return;
   }
@@ -322,7 +495,8 @@ function handleCommand(command: Command): void {
   }
   if (command.kind === "pause" || command.kind === "tests") {
     persistAttempt();
-    showTests(storageAvailable ? "Test paused. Your progress is saved. " : "Test paused. Your progress is available until you close this page. ");
+    if (paper.id === sciencePathQuiz.id) exitQuiz();
+    else showTests(storageAvailable ? "Test paused. Your progress is saved. " : "Test paused. Your progress is available until you close this page. ");
     return;
   }
   if (screen === "submit") {
@@ -386,21 +560,45 @@ function handleCommand(command: Command): void {
   void prompt(commandHint());
 }
 
+function enableVoiceFromStart(): void {
+  voiceEnabled = voice.canListen;
+  voiceStatus = voiceEnabled ? "" : "Voice commands need a supported browser, such as Chrome, on localhost or HTTPS.";
+}
+
+function showHome(): void {
+  screen = "start";
+  pendingOption = undefined;
+  renderStart();
+  if (voiceEnabled) void prompt(screenPrompt());
+}
+
 function renderStart(): void {
   app.innerHTML = `
     <section class="welcome" aria-labelledby="welcome-title">
       <div class="brand-mark" aria-hidden="true">S</div>
-      <p class="eyebrow">A practice exam you can take by listening</p>
       <h1 id="welcome-title">SwaraScribe</h1>
-      <p class="intro">Listen to each question, choose an answer, and review your work at your own pace.</p>
-      <button class="primary-button" id="start-exam">Start test</button>
-      <p class="hint">Allow microphone access to answer aloud. You can also use the keyboard.</p>
+      <p class="intro">Study a lesson, follow a learning path, or take a practice quiz by voice.</p>
+      <div class="voice-actions">
+        <button class="primary-button" id="open-learn">Learn</button>
+        <button class="secondary-button" id="open-paths">Learning Paths</button>
+        <button class="secondary-button" id="start-exam">Start test</button>
+      </div>
+      <p class="hint">Allow microphone access to use voice commands. You can also use the keyboard.</p>
+      ${voiceControls()}
     </section>
   `;
-  app.querySelector<HTMLButtonElement>("#start-exam")?.focus();
+  app.querySelector<HTMLButtonElement>("#open-learn")?.focus();
+  bindVoiceControls();
+  app.querySelector("#open-learn")?.addEventListener("click", () => {
+    enableVoiceFromStart();
+    showLearning("learn", true);
+  });
+  app.querySelector("#open-paths")?.addEventListener("click", () => {
+    enableVoiceFromStart();
+    showLearning("paths", true);
+  });
   app.querySelector("#start-exam")?.addEventListener("click", () => {
-    voiceEnabled = voice.canListen;
-    voiceStatus = voiceEnabled ? "" : "Voice commands need a supported browser, such as Chrome, on localhost or HTTPS.";
+    enableVoiceFromStart();
     showTests("", true);
   });
 }
@@ -413,6 +611,7 @@ function renderTests(): void {
   app.innerHTML = `
     <section class="welcome test-picker" aria-labelledby="tests-title">
       <h1 id="tests-title" tabindex="-1">Today's practice tests</h1>
+      <button class="text-button" id="tests-home">Home</button>
       <p>${available}</p>
       <p class="instruction">Say “test one” or choose a test below.</p>
       ${voiceControls()}
@@ -431,8 +630,80 @@ function renderTests(): void {
     </section>`;
   app.querySelector<HTMLElement>("#tests-title")?.focus();
   bindVoiceControls();
+  app.querySelector("#tests-home")?.addEventListener("click", showHome);
   app.querySelectorAll<HTMLButtonElement>("[data-test]").forEach((button) => {
     button.addEventListener("click", () => openTest(Number(button.dataset.test)));
+  });
+}
+
+function renderLearning(view: LearningScreen): void {
+  const lesson = scienceLessons[lessonIndex];
+  let title = lesson.title;
+  let body = "";
+  const actions = new Map<string, () => void>();
+  const action = (label: string, handler: () => void, primary = false): string => {
+    const key = String(actions.size);
+    actions.set(key, handler);
+    return `<button type="button" class="${primary ? "primary-button" : "secondary-button"}" data-learning-action="${key}">${label}</button>`;
+  };
+
+  if (view === "learn") {
+    title = "Learn";
+    body = `<p>Choose a science lesson to study at your own pace.</p>${lessonList(lessonIndices, completedLessons)}`;
+  } else if (view === "paths") {
+    title = pathTitle;
+    const ready = completedLessons.size === scienceLessons.length;
+    const quizStatus = attempts.get(sciencePathQuiz.id)?.submittedAt ? "Path quiz complete." : "Finish the lessons, then take the path quiz.";
+    body = `<p class="eyebrow">Learning Paths</p>
+      <p role="status">${pathProgress()} ${quizStatus}</p>
+      <div class="voice-actions">${action(ready ? pathQuizAction() : "Continue my path", continuePath, true)}</div>
+      ${lessonList(lessonIndices, completedLessons)}`;
+  } else if (view === "missed") {
+    title = "Topics to revisit";
+    const missed = missedLessons(answers);
+    body = missed.length
+      ? `<p>Revisit lessons linked to incorrect or unanswered questions.</p>${lessonList(missed, completedLessons)}`
+      : "<p>You answered all the science questions correctly.</p>";
+  } else {
+    if (view === "lesson") body = `<p class="lesson-text">${lesson.explanation}</p>`;
+    if (view === "example") body = `<h2>Example</h2><p class="lesson-text">${lesson.example}</p>`;
+    if (view === "practice") body = practiceChoices(lessonIndex);
+    if (view === "feedback") body = `<h2>Practice feedback</h2><p class="lesson-text">${practiceFeedback()}</p>`;
+
+    const practiceLabel = view === "feedback" ? "Try again" : "Try a question";
+    const nextLabel = lessonSource === "paths" && lessonIndex === scienceLessons.length - 1 ? "Back to learning path" : "Next lesson";
+    const controls = [
+      view !== "practice" ? action(practiceLabel, () => showLearning("practice"), true) : "",
+      view === "lesson" ? action("Give me an example", () => showLearning("example")) : action("Explain again", () => showLearning("lesson")),
+      view !== "practice" ? action(nextLabel, () => moveLesson(1)) : "",
+    ].join("");
+    body += `<div class="voice-actions learning-next">${controls}</div>`;
+  }
+
+  const back = view === "missed"
+    ? action("Back to results", () => handleCommand({ kind: "results" }))
+    : view === "learn" || view === "paths"
+      ? action("Home", showHome)
+      : action("Back to lesson list", () => showLearning(lessonSource));
+
+  app.innerHTML = `<section class="welcome learning-view" aria-labelledby="learning-title">
+    <h1 id="learning-title" tabindex="-1">${title}</h1>
+    ${voiceControls()}
+    ${body}
+    <div class="voice-actions learning-next">${back}</div>
+  </section>`;
+  app.querySelector<HTMLElement>("#learning-title")?.focus();
+  bindVoiceControls();
+  app.querySelectorAll<HTMLButtonElement>("[data-learning-action]").forEach((button) => {
+    const handler = actions.get(button.dataset.learningAction ?? "");
+    if (handler) button.addEventListener("click", handler);
+  });
+  app.querySelectorAll<HTMLButtonElement>("[data-lesson]").forEach((button) => {
+    if (view !== "learn" && view !== "paths" && view !== "missed") return;
+    button.addEventListener("click", () => openLesson(Number(button.dataset.lesson), view));
+  });
+  app.querySelectorAll<HTMLButtonElement>("[data-practice]").forEach((button) => {
+    button.addEventListener("click", () => answerPractice(button.dataset.practice as OptionKey));
   });
 }
 
@@ -572,17 +843,24 @@ function renderSubmitted(): void {
     <h1 id="done-title" tabindex="-1">Exam submitted</h1>
     <p class="paper-title">${paper.title}</p>
     <p>${progressPrompt()}</p>
+    ${canReviewMissed() ? `<p><strong>${scienceScore()}</strong></p>` : ""}
     ${voiceControls()}
     <ol class="answer-list">${rows}</ol>
     <div class="voice-actions">
       <button class="primary-button" id="download-sheet">Download answer sheet</button>
-      <button class="secondary-button" id="return-home">Back to tests</button>
+      ${canReviewMissed() ? '<button class="secondary-button" id="review-missed">Review what I missed</button>' : ""}
+      <button class="secondary-button" id="return-home">${paper.id === sciencePathQuiz.id ? "Back to learning path" : "Back to tests"}</button>
     </div>
   </section>`;
   app.querySelector<HTMLElement>("#done-title")?.focus();
   bindVoiceControls();
-  app.querySelector("#return-home")?.addEventListener("click", () => showTests());
+  app.querySelector("#return-home")?.addEventListener("click", exitQuiz);
+  app.querySelector("#review-missed")?.addEventListener("click", () => showLearning("missed"));
   app.querySelector("#download-sheet")?.addEventListener("click", downloadAnswerSheet);
+}
+
+function scienceScore(): string {
+  return `${questions.length - missedLessons(answers).length} of ${questions.length} correct.`;
 }
 
 function downloadAnswerSheet(): void {

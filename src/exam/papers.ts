@@ -7,8 +7,11 @@ export interface Paper {
   questions: { id: string; prompt: string; options: Record<OptionKey, string> }[];
 }
 
+export const sciencePaper: Paper = { id: "science", ...science };
+export const sciencePathQuiz: Paper = { ...sciencePaper, id: "science-path", title: "Everyday Science Path Quiz" };
+
 export const papers: readonly Paper[] = [
-  { id: "science", ...science },
+  sciencePaper,
   {
     id: "maths",
     title: "Everyday Maths",

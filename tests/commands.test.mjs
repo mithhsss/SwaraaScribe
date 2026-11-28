@@ -44,3 +44,15 @@ test("distinguishes marking a question, reviewing answers, and reporting progres
     assert.deepEqual(parseCommand(phrase), { kind });
   }
 });
+
+test("recognizes learning navigation and keeps lesson choice distinct from quiz choice", () => {
+  assert.deepEqual(parseCommand("lesson two"), { kind: "lesson", lesson: 2 });
+  assert.deepEqual(parseCommand("open topic 3"), { kind: "lesson", lesson: 3 });
+  for (const [phrase, kind] of [
+    ["learning paths", "paths"], ["continue my path", "continuePath"],
+    ["give me an example", "example"], ["try a question", "practice"], ["explain again", "explain"],
+    ["start path quiz", "pathQuiz"], ["review what I missed", "missed"], ["back to results", "results"],
+  ]) {
+    assert.deepEqual(parseCommand(phrase), { kind });
+  }
+});

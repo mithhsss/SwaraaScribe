@@ -136,3 +136,25 @@
     border-left: 0;
   }
 }
+
+.learning-view .lesson-text {
+  max-width: 60ch;
+  font-size: 18px;
+  line-height: 1.65;
+}
+
+.learning-next {
+  margin-top: 20px;
+}
+
+.learning-options legend {
+  margin-bottom: 14px;
+  font-weight: 700;
+}
+
+.learning-options button {
+  width: 100%;
+  color: var(--ink);
+  background: var(--paper);
+  text-align: left;
+}

@@ -4,8 +4,10 @@ export type Command =
   | { kind: "option"; option: OptionKey }
   | { kind: "jump"; question: number }
   | { kind: "test"; test: number }
+  | { kind: "lesson"; lesson: number }
   | { kind: "repeat" | "next" | "previous" | "review" | "submit" | "yes" | "no" | "change" | "stop"
-      | "flag" | "unflag" | "flagged" | "nextFlagged" | "progress" | "tests" | "help" | "pause" };
+      | "flag" | "unflag" | "flagged" | "nextFlagged" | "progress" | "tests" | "help" | "pause"
+      | "home" | "learn" | "paths" | "continuePath" | "explain" | "example" | "practice" | "pathQuiz" | "missed" | "results" };
 
 const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ...["read again", "repeat", "repeat the question", "read the question", "repeat the options"].map((text) => [text, "repeat"] as const),
@@ -25,6 +27,16 @@ const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ["yes", "yes"], ["yes please", "yes"], ["confirm", "yes"],
   ["no", "no"], ["no thanks", "no"], ["cancel", "no"],
   ["change answer", "change"], ["change my answer", "change"], ["stop voice", "stop"],
+  ["home", "home"], ["go home", "home"],
+  ["learn", "learn"], ["open learn", "learn"], ["browse lessons", "learn"],
+  ["learning path", "paths"], ["learning paths", "paths"], ["open learning paths", "paths"],
+  ["continue my path", "continuePath"], ["continue path", "continuePath"],
+  ["example", "example"], ["give me an example", "example"], ["show an example", "example"],
+  ["try a question", "practice"], ["practice", "practice"], ["try again", "practice"],
+  ["explain again", "explain"], ["next lesson", "next"], ["previous lesson", "previous"],
+  ["start path quiz", "pathQuiz"], ["take path quiz", "pathQuiz"], ["start the path quiz", "pathQuiz"],
+  ["review what i missed", "missed"], ["review missed topics", "missed"], ["back to results", "results"],
+  ["open quiz", "tests"], ["quiz", "tests"],
 ]);
 
 const options: ReadonlyMap<string, OptionKey> = new Map([
@@ -38,6 +50,11 @@ const numbers = ["zero", "one", "two", "three", "four", "five", "six", "seven", 
 
 export function parseCommand(transcript: string, choosingTest = false): Command | undefined {
   const text = transcript.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim().replace(/\s+/g, " ");
+  const lesson = /^(?:(?:open|start|choose) )?(?:lesson|topic) (\d+|[a-z]+)$/.exec(text);
+  if (lesson) {
+    const number = /^\d+$/.test(lesson[1]) ? Number(lesson[1]) : numbers.indexOf(lesson[1]);
+    if (Number.isSafeInteger(number) && number > 0) return { kind: "lesson", lesson: number };
+  }
   const test = /^(?:(?:start|choose|select) )?test (\d+|[a-z]+)$/.exec(text);
   const testNumber = test?.[1] ?? (choosingTest ? text : "");
   const selection = /^\d+$/.test(testNumber) ? Number(testNumber) : numbers.indexOf(testNumber);
@@ -54,6 +71,6 @@ export function parseCommand(transcript: string, choosingTest = false): Command 
   }
 
   const kind = phrases.get(text);
-  if (kind && kind !== "option" && kind !== "jump" && kind !== "test") return { kind };
+  if (kind && kind !== "option" && kind !== "jump" && kind !== "test" && kind !== "lesson") return { kind };
   return undefined;
 }

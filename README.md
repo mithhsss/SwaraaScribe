@@ -1,6 +1,6 @@
 # SwaraScribe
 
-SwaraScribe is a voice-operated practice exam prototype for blind and low-vision learners. The learner listens to questions, answers by voice, corrects responses, reviews the paper, and submits.
+SwaraScribe is a voice-operated learning and practice exam prototype for blind and low-vision learners. The learner can study short lessons, follow a path, and take a quiz by voice.
 
 ## Requirements
 
@@ -15,6 +15,15 @@ npm run dev
 ```
 
 Open the local URL printed by Vite in Chrome. Select **Start test**, allow microphone access when prompted, and wait for **Listening for your command** before speaking. The demo schedule contains three bundled practice tests.
+
+## Learn and follow a path
+
+- Open **Learn** to browse the three science lessons. Say **lesson two** for evaporation, **give me an example** to hear it applied, and **try a question** to practise. Say an option to receive immediate feedback.
+- Open **Learning Paths** and say **continue my path** to pick up the first unfinished lesson. Answer each lesson's practice question correctly to complete it. Progress is saved in this browser.
+- After practising all three lessons, say **continue my path** or **start path quiz** from the path screen. The path quiz has its own attempt and uses the existing voice exam controls.
+- Submit either science quiz and say **review what I missed** to open lessons for incorrect or unanswered questions. Say **back to results** to return to the answer sheet.
+
+The lessons and feedback are bundled content. They use the same speech recognition and read-aloud controls as the quiz.
 
 ## Take the practice exam
 
@@ -33,7 +42,7 @@ SwaraScribe uses the browser's Web Speech API. Speech recognition transcribes En
 
 ## Verify
 
-`npm run build` type-checks and bundles the app. On Node.js 22.18 or newer, run `node --test tests/*.test.mjs`. For a microphone check, choose **test two**, flag a question, ask for the remaining count, answer and confirm, pause, then resume and submit in Chrome on the local URL.
+`npm run build` type-checks and bundles the app. On Node.js 22.18 or newer, run `node --test tests/*.test.mjs`. For a microphone check, open **Learning Paths**, continue the path, practise each lesson, and take the path quiz. Submit it with at least one incorrect or unanswered question and say **review what I missed** to check the return to a relevant lesson.
 
 ## Design references
 
