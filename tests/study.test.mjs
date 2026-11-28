@@ -25,3 +25,12 @@ test("recognizes PDF navigation without changing quiz navigation", () => {
   assert.deepEqual(parseCommand("explain this"), { kind: "studyExplain" });
   assert.deepEqual(parseCommand("go to question two"), { kind: "jump", question: 2 });
 });
+
+test("recognizes interactive book commands alongside PDF and quiz commands", () => {
+  assert.deepEqual(parseCommand("open the study library"), { kind: "study" });
+  assert.deepEqual(parseCommand("read contents"), { kind: "studyContents" });
+  assert.deepEqual(parseCommand("describe the figure"), { kind: "studyFigure" });
+  assert.deepEqual(parseCommand("next section"), { kind: "next" });
+  assert.deepEqual(parseCommand("try a question"), { kind: "practice" });
+  assert.deepEqual(parseCommand("return to reading"), { kind: "studyReturn" });
+});

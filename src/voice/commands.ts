@@ -12,7 +12,8 @@ export type Command =
       | "home" | "back" | "learn" | "paths" | "continuePath" | "practice" | "missed" | "results"
       | "audioPlan" | "listenLater" | "audioPlay" | "audioPause" | "audioRewind" | "audioReplay" | "audioTranscript"
       | "audioSave" | "audioUnsave" | "audioNext" | "audioPrevious" | "orientation"
-      | "study" | "studyLibrary" | "studySample" | "studyRead" | "studyExplain" | "studyAsk" | "studySource" | "studyNextPage" | "studyPreviousPage" };
+      | "study" | "studyLibrary" | "studySample" | "studyRead" | "studyExplain" | "studyAsk" | "studySource" | "studyNextPage" | "studyPreviousPage"
+      | "studyContents" | "studyFigure" | "studyReturn" };
 
 const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ...["read again", "repeat", "repeat the question", "read the question", "repeat the options"].map((text) => [text, "repeat"] as const),
@@ -45,7 +46,7 @@ const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ["explain again", "repeat"], ["next lesson", "audioNext"], ["previous lesson", "audioPrevious"],
   ["review what i missed", "missed"], ["review missed topics", "missed"], ["review my results", "missed"],
   ["back to results", "results"], ["go back to results", "results"],
-  ["open quiz", "tests"], ["quiz", "tests"], ["quizzes", "tests"], ["scheduled quizzes", "tests"],
+  ["open quiz", "tests"], ["quiz", "tests"], ["quizzes", "tests"], ["practice quizzes", "tests"], ["scheduled quizzes", "tests"],
   ["lecture plan", "audioPlan"], ["open lecture plan", "audioPlan"], ["today s lecture plan", "audioPlan"],
   ["voice notes", "audioPlan"], ["back to notes", "audioPlan"],
   ["listen later", "listenLater"], ["open listen later", "listenLater"], ["saved notes", "listenLater"],
@@ -62,9 +63,13 @@ const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ["back to lesson", "back"], ["return to lesson", "back"],
   ["study a pdf", "study"], ["study pdf", "study"], ["study pdfs", "study"], ["open pdf study", "study"],
   ["pdf library", "study"], ["library", "studyLibrary"], ["back to library", "studyLibrary"],
+  ["study library", "study"], ["contents", "studyContents"], ["table of contents", "studyContents"],
+  ["read contents", "studyContents"], ["describe the figure", "studyFigure"], ["describe figure", "studyFigure"],
+  ["continue reading", "studyRead"], ["return to reading", "studyReturn"], ["return to my place", "studyReturn"],
   ["list books", "studyLibrary"], ["read the book titles", "studyLibrary"],
   ["open sample pdf", "studySample"], ["open sample", "studySample"], ["sample pdf", "studySample"],
   ["read page", "studyRead"], ["read this page", "studyRead"], ["read section", "studyRead"],
+  ["next section", "next"], ["previous section", "previous"],
   ["explain this", "studyExplain"], ["explain this page", "studyExplain"],
   ["ask a question", "studyAsk"], ["where does it say that", "studySource"], ["show source", "studySource"],
   ["next page", "studyNextPage"], ["previous page", "studyPreviousPage"],

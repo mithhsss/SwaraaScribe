@@ -86,6 +86,7 @@ function voiceControls(): string {
       <div class="voice-actions">
         ${screen === "start" ? "" : '<button type="button" class="secondary-button" id="read-again">Read again</button>'}
         <button type="button" class="text-button" id="voice-toggle" ${voice.canListen ? "" : "hidden"}></button>
+        <button type="button" class="text-button" id="stop-audio">Stop audio</button>
       </div>
       <p id="voice-status" role="status"></p>
     </div>
@@ -99,6 +100,11 @@ function bindVoiceControls(): void {
   setVoiceStatus(voiceStatus);
   app.querySelector("#read-again")?.addEventListener("click", () => {
     void prompt(repeatPrompt(), true);
+  });
+  app.querySelector("#stop-audio")?.addEventListener("click", () => {
+    audioNotes.pause();
+    setVoiceStatus("Audio stopped.");
+    void prompt("");
   });
   app.querySelector("#voice-toggle")?.addEventListener("click", () => {
     if (voiceEnabled) stopVoice("Voice commands are off. You can still use the keyboard controls.");
@@ -144,8 +150,8 @@ function testStatus(id: string): string {
 function testsPrompt(): string {
   const scheduled = papers.filter((test) => !attempts.get(test.id)?.submittedAt).length;
   const availability = scheduled
-    ? `You have ${scheduled} ${scheduled === 1 ? "quiz" : "quizzes"} to attend today.`
-    : "You have completed all of today’s quizzes.";
+    ? `You have ${scheduled} practice ${scheduled === 1 ? "quiz" : "quizzes"} available.`
+    : "You have completed all practice quizzes.";
   const list = papers.map((test, index) => `Quiz ${index + 1}, ${test.title}, ${test.questions.length} questions, ${testStatus(test.id)}.`);
   return `${availability} ${list.join(" ")} Say attend quiz followed by its number, or say its title.`;
 }
@@ -257,7 +263,7 @@ function optionPrompt(option: OptionKey): string {
 function screenPrompt(): string {
   switch (screen) {
     case "start":
-      return "SwaraScribe home. Choose Learning Paths, Quizzes, Study PDFs, Learn Independently, or Listen Later. Say what can I say for help.";
+      return "SwaraScribe home. Choose Learning Paths, Quizzes, Study Library, Learn Independently, or Listen Later. Say what can I say for help.";
     case "independent":
       return "Learn Independently. This section is coming soon. Say home or go back.";
     case "pdf":
@@ -274,7 +280,7 @@ function screenPrompt(): string {
       return `${progressPrompt()} Say yes to submit or no to return to review.`;
     }
     case "submitted":
-      return `${paper.title} results. ${scorePrompt()} Say review my results to hear corrections, or say scheduled quizzes.`;
+      return `${paper.title} results. ${scorePrompt()} Say review my results to hear corrections, or say practice quizzes.`;
   }
 }
 
@@ -369,7 +375,7 @@ function commandHint(): string {
   if (screen === "independent") return "Say home or go back.";
   if (screen === "pdf") return pdfStudy.hint;
   if (screen === "tests") return "Say attend quiz followed by its number, or say a quiz title.";
-  if (screen === "submitted") return "Say review my results or scheduled quizzes.";
+  if (screen === "submitted") return "Say review my results or practice quizzes.";
   if (screen === "submit") return "Say yes to submit or no to return to review.";
   if (screen === "review") return "Say go to question followed by its number, or say submit exam.";
   if (pendingOption) return "Say yes, no, or another option.";
@@ -433,7 +439,8 @@ function handleCommand(command: Command): void {
   if (command.kind === "orientation") {
     const heading = app.querySelector("h1")?.textContent ?? "SwaraScribe";
     const location = screen === "question" ? `Question ${currentIndex + 1} of ${questions.length}. ` : "";
-    const message = screen === "audio" ? audioNotes.announcement : `${location}${heading}. ${commandHint()}`;
+    const message = screen === "audio" ? audioNotes.announcement
+      : screen === "pdf" ? pdfStudy.orientation : `${location}${heading}. ${commandHint()}`;
     void prompt(message);
     return;
   }
@@ -593,11 +600,6 @@ function handleCommand(command: Command): void {
   void prompt(commandHint());
 }
 
-function enableVoiceFromStart(): void {
-  voiceEnabled = voice.canListen;
-  voiceStatus = voiceEnabled ? "" : "Voice commands need a supported browser, such as Chrome, on localhost or HTTPS.";
-}
-
 function showHome(): void {
   leavePdfStudy();
   audioNotes.leave();
@@ -612,12 +614,12 @@ function renderStart(): void {
     <section class="welcome" aria-labelledby="welcome-title">
       <div class="brand-mark" aria-hidden="true">S</div>
       <h1 id="welcome-title">SwaraScribe</h1>
-      <p class="intro">Listen to a lecture, study your own notes, or take a practice quiz.</p>
+      <p class="intro">Follow an audio lesson, explore the study library, or take a practice quiz.</p>
       ${voiceControls()}
       <div class="voice-actions">
         <button class="secondary-button" id="open-paths">Learning Paths</button>
         <button class="secondary-button" id="start-exam">Quizzes</button>
-        <button class="secondary-button" id="open-pdf">Study PDFs</button>
+        <button class="secondary-button" id="open-pdf">Study Library</button>
         <button class="secondary-button" id="open-learn">Learn Independently</button>
         <button class="secondary-button" id="open-listen-later">Listen Later</button>
       </div>
@@ -627,35 +629,30 @@ function renderStart(): void {
   (app.querySelector<HTMLButtonElement>("#voice-toggle:not([hidden])") ?? app.querySelector<HTMLButtonElement>("#open-learn"))?.focus();
   bindVoiceControls();
   app.querySelector("#open-listen-later")?.addEventListener("click", () => {
-    enableVoiceFromStart();
-    showAudioNotes("saved", true);
+    showAudioNotes("saved");
   });
   app.querySelector("#open-learn")?.addEventListener("click", () => {
-    enableVoiceFromStart();
-    showIndependent(true);
+    showIndependent();
   });
   app.querySelector("#open-paths")?.addEventListener("click", () => {
-    enableVoiceFromStart();
-    showAudioNotes("plan", true);
+    showAudioNotes("plan");
   });
   app.querySelector("#open-pdf")?.addEventListener("click", () => {
-    enableVoiceFromStart();
-    showPdfStudy(true);
+    showPdfStudy();
   });
   app.querySelector("#start-exam")?.addEventListener("click", () => {
-    enableVoiceFromStart();
-    showTests("", true);
+    showTests();
   });
 }
 
 function renderTests(): void {
   const scheduled = papers.filter((test) => !attempts.get(test.id)?.submittedAt).length;
   const available = scheduled
-    ? `${scheduled} practice ${scheduled === 1 ? "test" : "tests"} scheduled for today.`
-    : "All of today's practice tests are complete.";
+    ? `${scheduled} practice ${scheduled === 1 ? "quiz" : "quizzes"} remaining.`
+    : "All practice quizzes are complete.";
   app.innerHTML = `
     <section class="welcome test-picker" aria-labelledby="tests-title">
-      <h1 id="tests-title" tabindex="-1">Today’s scheduled quizzes</h1>
+      <h1 id="tests-title" tabindex="-1">Practice quizzes</h1>
       <button class="text-button" id="tests-home">Home</button>
       <p>${available}</p>
       <p class="instruction">Say “attend quiz one” or choose a quiz below.</p>
@@ -807,7 +804,7 @@ function renderSubmitted(): void {
     <div class="voice-actions">
       <button class="primary-button" id="download-sheet">Download answer sheet</button>
       <button class="secondary-button" id="review-missed">Review my results</button>
-      <button class="secondary-button" id="return-home">Back to scheduled quizzes</button>
+      <button class="secondary-button" id="return-home">Back to practice quizzes</button>
     </div>
   </section>`;
   app.querySelector<HTMLElement>("#done-title")?.focus();

@@ -2,6 +2,13 @@
 
 SwaraScribe is a voice-operated learning and practice exam prototype for blind and low-vision learners. The learner can study short lessons, follow a path, and take a quiz by voice.
 
+| Area | Current prototype |
+| --- | --- |
+| Learning Paths | Five recorded evaporation lessons with two practice questions per lesson, saved progress, and Listen Later |
+| Quizzes | Separate Science, Maths, and English practice quizzes with answer confirmation, flagged questions, saved attempts, and scored review |
+| Study Library | One original interactive audio book and four bundled PDFs, organized by subject |
+| Learn Independently | Coming-soon screen for a future AI tutor |
+
 ## Requirements
 
 - Node.js 22.18 or newer
@@ -18,7 +25,7 @@ Open the local URL printed by Vite in Chrome and wait for **Listening for your c
 
 ## Start with voice
 
-On the home screen, activate **Start voice** with Enter or a click and allow microphone access once. SwaraScribe reads the available sections. Say **what can I say** for commands on the current screen, **where am I** for your location, or **go back**, **home**, or **open Listen Later** from anywhere. Press **Escape** to stop playback and voice mode. Keyboard controls work throughout.
+Activate **Start voice** with Enter or a click and allow microphone access. Opening a section leaves your voice setting as chosen. Say **what can I say** for commands on the current screen, **where am I** for your location, or **go back**, **home**, or **open Listen Later** from anywhere. Use **Stop audio** to interrupt playback and return to listening when voice mode is active. Press **Escape** to stop playback and turn off voice mode. Keyboard controls work throughout.
 
 ## Learning Paths
 
@@ -34,22 +41,30 @@ Say a topic title to open it directly. When the recording ends, SwaraScribe star
 
 ## Quizzes
 
-Open **Quizzes**. SwaraScribe announces today's demo schedule for Science, Maths, and English. Say **attend quiz one**, or **attend Everyday Science Quiz**. Every quiz has five or six questions and is available independently of the learning path.
+Open **Quizzes** for the Science, Maths, and English practice set. Say **attend quiz one**, or **attend Everyday Science Quiz**. Every quiz has five or six questions and is available independently of the learning path.
 
 - Say **option A**, **option B**, **option C**, or **option D**, then **yes** to save and advance.
 - Say **review this** to flag the question, **go to question two** to jump, or **review answers** to hear your choices before submitting.
 - Say **go back to the home page** or **pause test** to leave. The quiz will resume from the last saved question.
 - Say **submit exam**, then **yes** to receive your score. **Review my results** speaks the corrections and reasons within the results section.
 
-## Study PDFs
+## Study Library
 
-Open **Study PDFs**. Say **list books** to hear the catalogue, or say **Science**, **Maths**, or **English**. Say **open Water in the Air**, **Everyday Magnets**, **Fractions in Everyday Life**, or **Context Clues** to open a title. The library comes with these PDFs.
+Open **Study Library**. Say **list books** to hear the catalogue, or say **Science**, **Maths**, or **English**. Open a title by name or choose it with the keyboard.
 
-Say **read page**, **go to page two**, **explain this**, or **ask a question**. SwaraScribe reads a passage and cites the page when it finds a match. **Where does it say that?** opens the source. The reader uses local text extraction, prepared explanations for *Water in the Air*, and passage matching for the other titles.
+### Interactive audio book
+
+Say **open Where Did the Puddle Go** to follow Meera as she investigates evaporation and condensation. The book uses browser narration and has a visible transcript in short sections. Say **contents**, **open Two Wet Handkerchiefs**, **next section**, or **read section**. The first chapter includes a diagram with a written and spoken description. Say **try a question** to hear the chapter's practice question, then say an option. A first incorrect attempt gives a hint. The next attempt gives an explanation.
+
+### PDF books
+
+The four bundled PDFs are *Water in the Air*, *Everyday Magnets*, *Fractions in Everyday Life*, and *Context Clues*. Say **contents**, a section title, **go to page two**, or **read section**. **Explain this** uses prepared notes in *Water in the Air* and a key passage in the other titles. **Ask a question** searches for a related passage. The result identifies its source instead of claiming to be a direct answer.
+
+Visiting a search result does not replace your reading position. Say **show source**, then **return to reading** to go back to your original section. Reopening a book resumes at the last saved section in this browser.
 
 ## Learn Independently
 
-This section is listed on the home screen and announces that it is coming soon.
+This section announces that it is coming soon. The current lessons and book practice use authored content, and the library uses keyword search.
 
 ## Speech and privacy
 
@@ -57,11 +72,13 @@ SwaraScribe uses the browser's Web Speech API. Speech recognition transcribes En
 
 ## Verify
 
-`npm run build` type-checks and bundles the app. On Node.js 22.18 or newer, run `node --test tests/*.test.mjs`. For a microphone check, start evaporation, finish a recording, and answer both practice questions. Say **go back to the home page**, open a scheduled quiz, and submit it. Then open a library book by title and ask for a page citation.
+`npm run build` type-checks and bundles the app. On Node.js 22.18 or newer, run `node --test tests/*.test.mjs`. For a microphone check, start evaporation, finish a recording, and answer both practice questions. Open a practice quiz and submit it. Then open *Where Did the Puddle Go?* by title, jump to a chapter, try a question, and return to the book. Open *Water in the Air*, ask about droplets on a cold glass, visit the source, and return to your previous section.
 
 ## Design references
 
 Question flags, direct navigation, an unanswered summary, and saved attempts follow patterns documented in [Moodle Quiz](https://docs.moodle.org/503/en/Using_Quiz). The keyboard controls, focus order, and live status text draw on [W3C accessibility guidance](https://www.w3.org/WAI/fundamentals/accessibility-principles/) and [WCAG guidance for status messages](https://www.w3.org/WAI/WCAG21/Understanding/status-messages).
+
+The interactive book uses original SwaraScribe content. Its short stories and checks for understanding draw on the [SEEDS field study](https://www.microsoft.com/en-us/research/publication/experiences-from-running-a-voice-based-education-platform-for-children-and-teachers-with-visual-impairments/) and [Vision Empower’s programme](https://visionempowertrust.org/seeds-scalable-educational-experiences-with-digital-scaffolding-summer-camp-2026/). The chapter index and return-to-reading behavior draw on [DAISY accessible publishing guidance](https://kb.daisy.org/publishing/docs/navigating.html). Voice opt-in and playback control address the listening conflicts reported in [a course taught by blind instructors to blind learners](https://pmc.ncbi.nlm.nih.gov/articles/PMC11872190/).
 
 ## Project workflow
 

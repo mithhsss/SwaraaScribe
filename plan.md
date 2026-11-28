@@ -134,3 +134,13 @@ Test Vosk (small English model, ~50 MB, WASM in browser) against Whisper. Recomm
 ## Workflow
 
 Work in small steps. For each step: implement one deliverable, run its verification, update the README, and commit with the message listed above. Keep the public demo usable with the bundled sample paper even if PDF import or the optional offline speech engine is unavailable.
+
+## Study Library milestone
+
+- Add one original interactive audio book with short story chapters, keyboard and voice navigation, a described figure, and a practice question with a hint per chapter.
+- Give bundled PDFs section indexes, label search results as related passages, and preserve reading position when visiting a source.
+- Require explicit voice activation, provide a Stop audio button, and label the bundled practice quizzes accurately.
+- Verify the book, PDF round trip, and quiz entry in the browser. Test live recognition and screen readers on learner devices during the accessibility pilot.
+- Commit as `feat: add SEEDS-inspired interactive study books`.
+
+The next learning milestone is a source-grounded AI tutor under Learn Independently. It will need a selected model, a lesson and feedback flow, and a working prepared lesson option for the key-free demo.
