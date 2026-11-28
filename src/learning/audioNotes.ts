@@ -2,17 +2,19 @@ import narration from "./voice-notes.json";
 import { initialNoteProgress, loadAudioProgress, saveAudioProgress } from "./audioProgress";
 import type { NoteProgress } from "./audioProgress";
 import type { Command } from "../voice/commands";
+import type { OptionKey } from "../voice/commands";
 
 const audioUrls = import.meta.glob<string>("../assets/note-*.mp3", { eager: true, query: "?url", import: "default" });
 const notes = narration.map((note) => ({ ...note, url: audioUrls[`../assets/note-${note.id}.mp3`] }));
 type Note = (typeof notes)[number];
 type Collection = "plan" | "saved";
-const playerHelp = "Say play, pause, rewind ten seconds, replay, save for later, or next note.";
+const playerHelp = "Say play or practise. While listening, say pause, rewind ten seconds, or save for later.";
+const practiceOptions = ["A", "B", "C"] as const;
 const playbackCommands: ReadonlySet<Command["kind"]> = new Set([
   "audioPlay", "audioPause", "audioRewind", "audioReplay", "audioSave", "audioUnsave",
   "audioNext", "audioPrevious", "audioTranscript", "audioPlan", "listenLater", "voiceNote",
-  "home", "stop", "orientation", "help", "progress", "backToLesson", "learn", "paths", "study", "tests",
-  "pathQuiz", "next", "previous", "back",
+  "home", "stop", "orientation", "help", "progress", "learn", "paths", "study", "tests", "repeat",
+  "next", "previous", "back", "practice", "test", "continuePath", "results", "studyLibrary",
 ]);
 
 interface AudioOptions {
@@ -21,8 +23,6 @@ interface AudioOptions {
   bindVoiceControls: () => void;
   speak: (message: string, readWithoutVoice?: boolean) => Promise<void>;
   home: () => void;
-  path: () => void;
-  quiz: () => void;
 }
 
 function timeLabel(seconds: number): string {
@@ -37,6 +37,7 @@ export class AudioNotes {
   private audio?: HTMLAudioElement;
   private persistedSecond = 0;
   private pendingSeek?: number;
+  private practising = false;
 
   constructor(private readonly options: AudioOptions) {
     window.addEventListener("pagehide", () => this.recordPosition());
@@ -46,31 +47,24 @@ export class AudioNotes {
     return Boolean(this.audio && !this.audio.paused && !this.audio.ended);
   }
 
-  get planComplete(): boolean {
-    return notes.every((note) => this.state(note).completed);
-  }
-
-  get planProgress(): string {
-    return this.counts(notes);
-  }
-
   get hint(): string {
+    if (this.current && this.practising) return "Say the option you choose, or say repeat the question.";
     if (this.current) return playerHelp;
     if (!this.getList().length) return "No notes saved yet. Say lecture plan to find a note.";
-    return "Say play voice note followed by its number, or say home.";
+    return "Say start evaporation to continue in order, or say a topic name.";
   }
 
   get announcement(): string {
     if (this.current) {
+      if (this.practising) return this.practicePrompt();
       const position = this.audio ? Math.floor(this.audio.currentTime) : 0;
       return `${this.current.title}. Playback position: ${position} seconds. ${this.noteState(this.current)}. ${this.hint}`;
     }
-    const title = this.collection === "plan" ? "Today's lecture plan. Everyday Science." : "Listen Later.";
+    const title = this.collection === "plan" ? "Learning Paths. Evaporation. Today's lecture plan." : "Listen Later.";
     const list = this.getList();
     const progress = this.counts(list);
-    const titles = list.map((note, index) => `Voice note ${index + 1}. ${note.title}. ${this.noteState(note)}.`).join(" ");
-    const quiz = this.collection === "plan" && this.planComplete ? " Say start path quiz to check what you learned." : "";
-    return `${title} ${progress} ${titles} ${this.hint}${quiz}`;
+    const titles = list.map((note) => `${note.title}. ${this.noteState(note)}.`).join(" ");
+    return `${title} ${progress} ${titles} ${this.hint}`;
   }
 
   acceptsDuringPlayback(command?: Command): boolean {
@@ -87,6 +81,7 @@ export class AudioNotes {
     this.audio = undefined;
     this.current = undefined;
     this.pendingSeek = undefined;
+    this.practising = false;
   }
 
   open(collection: Collection, readWithoutVoice = false): void {
@@ -97,8 +92,42 @@ export class AudioNotes {
   }
 
   back(): void {
-    if (this.current) this.open(this.collection);
-    else this.options.path();
+    if (this.practising && this.current) {
+      this.practising = false;
+      this.renderPractice();
+      this.say(`${this.current.title}. Say play to continue with the recording.`);
+    } else if (this.current) this.open(this.collection);
+    else this.options.home();
+  }
+
+  continuePath(): void {
+    this.collection = "plan";
+    const next = notes.find((note) => !this.isComplete(note));
+    if (!next) {
+      this.open("plan");
+      return;
+    }
+    this.openNote(next, !this.state(next).completed);
+    if (this.state(next).completed) this.startPractice();
+  }
+
+  tryTopic(transcript: string, fromOutside = false): boolean {
+    const list = fromOutside ? notes : this.getList();
+    const note = this.findTopic(transcript, list);
+    if (!note) return false;
+    if (fromOutside) this.collection = "plan";
+    this.openNote(note, !/^go back to\s+/i.test(transcript));
+    return true;
+  }
+
+  recognizesTopic(transcript: string): boolean {
+    return Boolean(this.findTopic(transcript, notes));
+  }
+
+  private findTopic(transcript: string, list: readonly Note[]): Note | undefined {
+    const title = transcript.toLowerCase().trim().replace(/[.!?]$/, "")
+      .replace(/^(?:play|open|learn|listen to|go back to|go to)\s+(?:the topic\s+)?/, "");
+    return list.find((item) => item.title.toLowerCase() === title);
   }
 
   openNumber(number: number, autoplay: boolean, fromOutside = false): void {
@@ -123,6 +152,11 @@ export class AudioNotes {
       return;
     }
     switch (command.kind) {
+      case "practice": this.startPractice(); break;
+      case "option":
+        if (this.practising) this.answerPractice(command.option);
+        else this.notify("Say practise to try the questions for this topic.");
+        break;
       case "audioPlay": void this.play(); break;
       case "audioPause":
         this.pause();
@@ -155,13 +189,19 @@ export class AudioNotes {
   }
 
   private counts(list: Note[]): string {
-    const completed = list.filter((note) => this.state(note).completed).length;
-    return `${list.length} voice ${list.length === 1 ? "note" : "notes"}. ${completed} completed. ${list.length - completed} pending.`;
+    const completed = list.filter((note) => this.isComplete(note)).length;
+    return `${list.length} ${list.length === 1 ? "topic" : "topics"}. ${completed} completed. ${list.length - completed} pending.`;
+  }
+
+  private isComplete(note: Note): boolean {
+    const progress = this.state(note);
+    return progress.completed && (progress.practised ?? 0) >= note.questions.length;
   }
 
   private noteState(note: Note): string {
     const state = this.state(note);
-    return state.completed ? "Completed" : state.second >= 1 ? "In progress" : "Pending";
+    return this.isComplete(note) ? "Completed" : state.completed ? "Recording heard. Practice pending"
+      : state.second >= 1 || state.practised ? "In progress" : "Pending";
   }
 
   private say(message: string, readWithoutVoice = false): void {
@@ -185,24 +225,22 @@ export class AudioNotes {
   private renderList(): void {
     const list = this.getList();
     const inPlan = this.collection === "plan";
-    const title = inPlan ? "Today’s lecture plan" : "Listen Later";
+    const title = inPlan ? "Learning Paths · Evaporation" : "Listen Later";
     this.options.root.innerHTML = `
       <section class="welcome audio-view" aria-labelledby="audio-title">
         <h1 id="audio-title" tabindex="-1">${title}</h1>
-        ${inPlan ? '<p class="paper-title">Everyday Science</p>' : ""}
+        ${inPlan ? '<p class="paper-title">Today’s lecture plan</p>' : ""}
         <p>${this.counts(list)}</p>
         <p class="instruction">${this.hint}</p>
         ${this.options.voiceControls()}
+        ${inPlan ? `<button type="button" id="audio-continue" class="primary-button">${notes.every((note) => this.isComplete(note)) ? "Review the path" : "Continue evaporation"}</button>` : ""}
         <ol class="test-list">${list.map((note, index) => `
           <li><button type="button" class="test-choice" data-audio-index="${index}">
-            <span class="test-number">Voice note ${index + 1}</span>
             <strong>${note.title}</strong>
             <span class="test-meta">${this.noteState(note)}${inPlan && this.state(note).saved ? " · Saved for later" : ""}</span>
           </button></li>`).join("")}</ol>
         <div class="voice-actions">
           <button type="button" class="secondary-button" id="audio-other-list">${inPlan ? "Listen Later" : "Lecture plan"}</button>
-          <button type="button" class="secondary-button" id="audio-path">Learning path</button>
-          ${inPlan && this.planComplete ? '<button type="button" class="primary-button" id="audio-quiz">Open path quiz</button>' : ""}
           <button type="button" class="text-button" id="audio-home">Home</button>
         </div>
       </section>`;
@@ -213,8 +251,7 @@ export class AudioNotes {
     });
     this.bind("#audio-other-list", () => this.open(inPlan ? "saved" : "plan"));
     this.bind("#audio-home", this.options.home);
-    this.bind("#audio-path", this.options.path);
-    this.bind("#audio-quiz", this.options.quiz);
+    this.bind("#audio-continue", () => this.continuePath());
   }
 
   private openNote(note: Note, autoplay: boolean): void {
@@ -226,6 +263,7 @@ export class AudioNotes {
     this.options.root.innerHTML = `
       <section class="welcome audio-view" aria-labelledby="audio-title">
         <h1 id="audio-title" tabindex="-1">${note.title}</h1>
+        <p class="eyebrow">Evaporation · Topic ${notes.indexOf(note) + 1} of ${notes.length}</p>
         <p class="instruction">${playerHelp}</p>
         ${this.options.voiceControls()}
         <audio id="voice-note-audio" src="${note.url}" preload="metadata"></audio>
@@ -236,10 +274,12 @@ export class AudioNotes {
           <button type="button" class="secondary-button" id="audio-rewind">Rewind 10 seconds</button>
           <button type="button" class="secondary-button" id="audio-replay">Replay</button>
           <button type="button" class="secondary-button" id="audio-save">Save for later</button>
-          <button type="button" class="secondary-button" id="audio-next">Next note</button>
+          <button type="button" class="secondary-button" id="audio-practice">Practise</button>
+          <button type="button" class="secondary-button" id="audio-next">Next topic</button>
           <button type="button" class="text-button" id="audio-back">${this.collection === "saved" ? "Back to Listen Later" : "Back to lecture plan"}</button>
         </div>
         <details id="audio-transcript"><summary>Transcript</summary><p>${note.transcript}</p></details>
+        <section class="learning-next" id="audio-questions" aria-label="Topic practice" hidden></section>
       </section>`;
     this.audio = this.element<HTMLAudioElement>("#voice-note-audio") ?? undefined;
     const audio = this.audio;
@@ -265,8 +305,9 @@ export class AudioNotes {
       if (this.audio !== audio) return;
       this.update(note, { completed: true, second: 0 });
       this.updatePlayer();
-      const next = this.planComplete ? "Say start path quiz, next note, or replay." : "Say next note or replay.";
-      this.notify(`Voice note completed. ${this.counts(this.getList())} ${next}`);
+      if ((this.state(note).practised ?? 0) < note.questions.length) {
+        this.startPractice("Let’s check that idea with two quick questions. ");
+      } else this.notify("You’ve finished this topic. Say next topic when you’re ready.");
     });
     audio.addEventListener("error", () => {
       if (this.audio === audio) this.notify("This recording could not load. A transcript is available.");
@@ -279,6 +320,7 @@ export class AudioNotes {
     this.bind("#audio-replay", () => { this.seekTo(0); void this.play(); });
     this.bind("#audio-save", () => this.setSaved(!this.state(note).saved));
     this.bind("#audio-next", () => this.move(1));
+    this.bind("#audio-practice", () => this.startPractice());
     this.bind("#audio-back", () => this.open(this.collection));
     this.updatePlayer();
     if (autoplay) void this.play();
@@ -314,6 +356,10 @@ export class AudioNotes {
   private async play(): Promise<void> {
     const audio = this.audio;
     if (!audio) return;
+    if (this.practising) {
+      this.practising = false;
+      this.renderPractice();
+    }
     this.say("");
     try {
       await audio.play();
@@ -359,7 +405,62 @@ export class AudioNotes {
     const current = this.current ? list.indexOf(this.current) : -1;
     const next = list[current < 0 && offset < 0 ? list.length - 1 : current + offset];
     if (next) this.openNote(next, false);
-    else this.notify(offset > 0 ? "No more notes in this list. Say lecture plan or open Listen Later." : "You are at the first note.");
+    else this.notify(offset > 0 ? "You’ve reached the last topic in this list. Say lecture plan to see your progress." : "You are at the first topic.");
+  }
+
+  private practicePrompt(): string {
+    const note = this.current;
+    if (!note) return "";
+    const index = this.state(note).practised ?? 0;
+    const question = note.questions[index];
+    if (!question) return "You’ve finished both practice questions. Say next topic when you’re ready.";
+    const choices = question.options.map((answer, option) => `Option ${practiceOptions[option]}, ${answer}.`).join(" ");
+    return `Practice question ${index + 1} of ${note.questions.length}. ${question.prompt} ${choices}`;
+  }
+
+  private startPractice(prefix = ""): void {
+    if (!this.current) return;
+    this.pause();
+    this.practising = true;
+    this.renderPractice();
+    this.notify(prefix + this.practicePrompt());
+  }
+
+  private answerPractice(option: OptionKey): void {
+    const note = this.current;
+    if (!note || !this.practising) return;
+    const index = this.state(note).practised ?? 0;
+    const question = note.questions[index];
+    if (!question) {
+      this.notify(this.practicePrompt());
+      return;
+    }
+    if (option !== question.answer) {
+      this.notify(`Not quite. ${question.feedback} Try that question again, or say repeat the question.`);
+      return;
+    }
+    this.update(note, { practised: index + 1 });
+    this.renderPractice();
+    this.notify(`That’s right. ${question.feedback} ${this.practicePrompt()}`);
+  }
+
+  private renderPractice(): void {
+    const panel = this.element("#audio-questions");
+    const note = this.current;
+    if (!panel || !note) return;
+    panel.hidden = !this.practising;
+    if (!this.practising) return;
+    const index = this.state(note).practised ?? 0;
+    const question = note.questions[index];
+    panel.innerHTML = question ? `<h2 id="audio-practice-title" tabindex="-1">Practice question ${index + 1} of ${note.questions.length}</h2>
+      <fieldset class="options learning-options"><legend>${question.prompt}</legend>
+      ${question.options.map((answer, option) => `<button type="button" class="option" data-note-option="${practiceOptions[option]}">
+        <span class="option-key">${practiceOptions[option]}</span><span>${answer}</span></button>`).join("")}</fieldset>`
+      : '<h2 id="audio-practice-title" tabindex="-1">Practice complete</h2>';
+    this.element("#audio-practice-title")?.focus();
+    panel.querySelectorAll<HTMLButtonElement>("[data-note-option]").forEach((button) => {
+      button.addEventListener("click", () => this.answerPractice(button.dataset.noteOption as OptionKey));
+    });
   }
 
   private transcript(): void {

@@ -1,25 +1,29 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { loadLessonProgress, missedLessons, saveLessonProgress, scienceLessons } from "../src/learning/science.ts";
+import { papers } from "../src/exam/papers.ts";
 
-test("each science question maps to a lesson and missing answers are revisitable", () => {
-  const { questions } = JSON.parse(readFileSync(new URL("../data/sample-paper.json", import.meta.url), "utf8"));
-  assert.deepEqual(scienceLessons.map((lesson) => lesson.quizQuestionId), questions.map((question) => question.id));
-  for (const [index, lesson] of scienceLessons.entries()) {
-    assert.ok(questions[index].options[lesson.quizAnswer]);
+test("the evaporation lesson plan has five distinct topics and two or three feedback questions per topic", () => {
+  const notes = JSON.parse(readFileSync(new URL("../src/learning/voice-notes.json", import.meta.url), "utf8"));
+  assert.equal(notes.length, 5);
+  assert.equal(new Set(notes.map((note) => note.title)).size, notes.length);
+  for (const note of notes) {
+    assert.ok(note.transcript.split(" ").length > 95);
+    assert.ok(note.questions.length >= 2 && note.questions.length <= 3);
+    for (const question of note.questions) {
+      assert.ok(question.options["ABC".indexOf(question.answer)]);
+      assert.ok(question.feedback);
+    }
   }
-  assert.deepEqual(missedLessons({ q1: "A", q2: "D" }), [1, 2]);
-  assert.deepEqual(missedLessons({ q1: "A", q2: "B", q3: "C" }), []);
 });
 
-test("reloads completed lessons and ignores invalid saved lesson ids", () => {
-  let saved;
-  globalThis.localStorage = {
-    getItem: () => saved,
-    setItem: (_, value) => { saved = value; },
-  };
-  assert.deepEqual([...loadLessonProgress()], []);
-  saveLessonProgress(new Set(["evaporation", "unknown"]));
-  assert.deepEqual([...loadLessonProgress()], ["evaporation"]);
+test("each independent scheduled quiz has five or six gradeable questions", () => {
+  assert.equal(papers.length, 3);
+  for (const paper of papers) {
+    assert.ok(paper.questions.length >= 5 && paper.questions.length <= 6);
+    for (const question of paper.questions) {
+      assert.ok(question.options[question.answer]);
+      assert.ok(question.explanation);
+    }
+  }
 });

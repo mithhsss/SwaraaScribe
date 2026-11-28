@@ -1,0 +1,32 @@
+[
+  {
+    "id": "science-study",
+    "subject": "Science",
+    "title": "Water in the Air",
+    "pages": []
+  },
+  {
+    "id": "library-magnets",
+    "subject": "Science",
+    "title": "Everyday Magnets",
+    "pages": [
+      { "title": "What magnets attract", "paragraphs": ["A magnet attracts some materials. Iron and many kinds of steel are strongly attracted to a magnet. Wood and paper are not. Some metals, including aluminium, are not strongly attracted to an ordinary classroom magnet.", "To test an object, bring the magnet close without touching it. An iron nail may move toward the magnet. A wooden ruler will stay in place."] }
+    ]
+  },
+  {
+    "id": "library-fractions",
+    "subject": "Maths",
+    "title": "Fractions in Everyday Life",
+    "pages": [
+      { "title": "Equal parts", "paragraphs": ["A fraction describes part of a whole. The bottom number, called the denominator, tells you into how many equal parts the whole is divided. The top number, called the numerator, tells you how many of those parts you are counting.", "Imagine cutting an apple into four equal pieces. One piece is one quarter of the apple. Two pieces are two quarters, which make one half."] }
+    ]
+  },
+  {
+    "id": "library-context",
+    "subject": "English",
+    "title": "Context Clues",
+    "pages": [
+      { "title": "Finding meaning in a sentence", "paragraphs": ["A context clue is a word or phrase near an unfamiliar word that helps you work out what it means. Look for an example, a contrast, or a consequence in the same sentence.", "Consider this sentence: Maya set the glass down gently so that it would not break. The words so that it would not break tell us she set it down carefully."] }
+    ]
+  }
+]

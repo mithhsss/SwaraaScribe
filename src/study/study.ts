@@ -1,9 +1,11 @@
 import { findPassage, keyPassage, pageParts, sampleNotes } from "./content";
 import type { Passage, StudyPage } from "./content";
 import type { Command } from "../voice/commands";
+import bookList from "./library.json";
 
-const sampleUrl = new URL("../assets/science-study.pdf", import.meta.url).href;
-const emptyHelp = "Say open sample PDF, or use the Choose PDF control to study your own notes.";
+const bookUrls = import.meta.glob<string>("../assets/*.pdf", { eager: true, query: "?url", import: "default" });
+const subjects = [...new Set(bookList.map(({ subject }) => subject))];
+const emptyHelp = "Say a subject, say list books, or say open followed by a book title.";
 const readingHelp = "Say read page, next, next page, explain this, or ask a question.";
 const emptyPage = "This page has no selectable text.";
 
@@ -24,6 +26,7 @@ export class PdfStudy {
   private awaitingQuestion = false;
   private lastSource?: Passage;
   private loading?: AbortController;
+  private subject?: string;
 
   constructor(private readonly options: StudyOptions) {}
 
@@ -32,27 +35,33 @@ export class PdfStudy {
     return this.pages.length ? readingHelp : emptyHelp;
   }
 
+  get orientation(): string {
+    return this.pages.length ? `${this.title}. ${this.location()}. ${this.hint}` : this.catalogPrompt();
+  }
+
   get repeatMessage(): string {
-    return this.pages.length && !this.loading ? `${this.location()}. ${this.currentText()}` : this.hint;
+    return this.pages.length && !this.loading ? `${this.title}. ${this.location()}. ${this.currentText()}` : this.catalogPrompt();
   }
 
   open(readWithoutVoice = false): void {
+    this.leave();
+    this.pages = [];
+    this.title = "";
+    this.subject = undefined;
     const { root, home, voiceControls, bindVoiceControls } = this.options;
     root.innerHTML = `
       <section class="welcome pdf-study" aria-labelledby="study-title">
-        <h1 id="study-title" tabindex="-1">Study a PDF</h1>
-        <p class="intro">Listen to your notes, ask a question, and hear which page supports the answer.</p>
+        <h1 id="study-title" tabindex="-1">Study PDFs · Library</h1>
+        <p class="intro">Choose a subject or say a book’s title.</p>
         ${voiceControls()}
         <div class="voice-actions">
-          <button type="button" class="primary-button" id="study-sample">Open sample PDF</button>
+          <button type="button" class="primary-button" id="study-all">All books</button>
           <button type="button" class="text-button" id="study-home">Home</button>
         </div>
-        <label class="study-file" for="study-file">Choose PDF
-          <input id="study-file" type="file" accept="application/pdf,.pdf" aria-describedby="study-file-help">
-        </label>
-        <p class="hint" id="study-file-help">Choose a text-based PDF up to 10 MB and 30 pages. The file stays in this browser.</p>
+        <section id="study-catalog" aria-label="PDF book catalogue"></section>
         <p id="study-status" role="status"></p>
         <section id="study-reader" aria-labelledby="study-document" hidden>
+          <button type="button" class="text-button" id="study-back">Back to library</button>
           <h2 id="study-document"></h2>
           <p class="eyebrow" id="study-location"></p>
           <p id="study-text"></p>
@@ -84,16 +93,8 @@ export class PdfStudy {
     this.element("#study-title")?.focus();
     bindVoiceControls();
     this.element("#study-home")?.addEventListener("click", home);
-    this.element("#study-sample")?.addEventListener("click", () => this.openSample());
-    const upload = root.querySelector<HTMLInputElement>("#study-file");
-    upload?.addEventListener("change", () => {
-      const file = upload.files?.[0];
-      upload.value = "";
-      if (file) void this.load(file.name, false, async () => {
-        if (file.size > 10 * 1024 * 1024) throw new Error("Choose a PDF up to 10 megabytes.");
-        return file.arrayBuffer();
-      });
-    });
+    this.element("#study-all")?.addEventListener("click", () => this.openCatalog(true));
+    this.element("#study-back")?.addEventListener("click", () => this.openCatalog());
     this.element("#study-previous")?.addEventListener("click", () => this.moveSection(-1));
     this.element("#study-next")?.addEventListener("click", () => this.moveSection(1));
     this.element("#study-read")?.addEventListener("click", () => this.readCurrent(true));
@@ -108,9 +109,8 @@ export class PdfStudy {
       event.preventDefault();
       this.answer(root.querySelector<HTMLInputElement>("#study-query")?.value ?? "");
     });
-    this.refreshPage();
-    if (this.lastSource) this.refreshSource();
-    this.say(this.pages.length ? `${this.location()}. ${this.hint}` : `Study a PDF. ${this.hint}`, readWithoutVoice);
+    this.renderCatalog();
+    this.say(this.catalogPrompt(), readWithoutVoice);
   }
 
   leave(): void {
@@ -118,6 +118,35 @@ export class PdfStudy {
     this.loading = undefined;
     this.awaitingQuestion = false;
     this.lastSource = undefined;
+  }
+
+  back(): void {
+    if (this.pages.length || this.loading || this.subject) this.openCatalog();
+    else this.options.home();
+  }
+
+  recognizesBook(transcript: string): boolean {
+    const title = this.requestedTitle(transcript);
+    return bookList.some((book) => book.title.toLowerCase() === title);
+  }
+
+  tryCatalog(transcript: string): boolean {
+    const normalized = transcript.toLowerCase().trim().replace(/[.!?]$/, "");
+    const title = this.requestedTitle(transcript);
+    const book = bookList.find((item) => item.title.toLowerCase() === title);
+    if (book) {
+      this.openBook(book.id);
+      return true;
+    }
+    const subject = subjects.find((item) => item.toLowerCase() === normalized.replace(/^(?:open|list|show|choose)\s+/, "").replace(/\s+books$/, ""));
+    if (!subject) return false;
+    this.openCatalog(true, subject);
+    return true;
+  }
+
+  private requestedTitle(transcript: string): string {
+    return transcript.toLowerCase().trim().replace(/[.!?]$/, "")
+      .replace(/^(?:open|read|go back to|go to)\s+(?:the\s+)?(?:book\s+)?/, "");
   }
 
   tryQuestion(transcript: string, command: Command | undefined): boolean {
@@ -130,8 +159,12 @@ export class PdfStudy {
   }
 
   handle(command: Command): void {
+    if (command.kind === "studyLibrary") {
+      this.openCatalog(true);
+      return;
+    }
     if (command.kind === "studySample") {
-      this.openSample();
+      this.openBook("science-study");
       return;
     }
     if (this.loading) {
@@ -139,7 +172,7 @@ export class PdfStudy {
       return;
     }
     if (!this.pages.length) {
-      this.say(emptyHelp);
+      this.say(this.catalogPrompt());
       return;
     }
     if (command.kind !== "studyAsk") this.awaitingQuestion = false;
@@ -175,10 +208,62 @@ export class PdfStudy {
     if (status) status.textContent = message;
   }
 
-  private openSample(): void {
-    void this.load("Water in the Air", true, async (signal) => {
-      const response = await fetch(sampleUrl, { signal });
-      if (!response.ok) throw new Error("The sample PDF could not load.");
+  private catalogPrompt(): string {
+    if (!this.subject) return `Study PDFs library. Subjects are ${subjects.join(", ")}. ${emptyHelp}`;
+    const books = bookList.filter((book) => book.subject === this.subject);
+    return `${this.subject} books. ${books.map(({ title }) => title).join(". ")}. Say the title you want me to open.`;
+  }
+
+  private openCatalog(list = false, subject?: string): void {
+    this.leave();
+    this.pages = [];
+    this.title = "";
+    this.subject = subject;
+    const reader = this.element("#study-reader");
+    if (reader) reader.hidden = true;
+    this.status("");
+    this.setPageTitle(subject ? `Study PDFs · ${subject}` : "Study PDFs · Library");
+    this.element("#study-all")?.removeAttribute("hidden");
+    this.renderCatalog();
+    const message = list && !subject
+      ? `Books in the library. ${subjects.map((item) => `${item}: ${bookList.filter((book) => book.subject === item).map(({ title }) => title).join(", ")}.`).join(" ")} Say a book title.`
+      : this.catalogPrompt();
+    this.say(message);
+  }
+
+  private setPageTitle(title: string): void {
+    const heading = this.element("#study-title");
+    if (heading) {
+      heading.textContent = title;
+      heading.focus();
+    }
+    document.title = `${title} | SwaraScribe`;
+  }
+
+  private renderCatalog(): void {
+    const catalog = this.element("#study-catalog");
+    if (!catalog) return;
+    catalog.hidden = false;
+    const selected = this.subject ? [this.subject] : subjects;
+    catalog.innerHTML = `<div class="voice-actions learning-next">${subjects.map((subject) => `<button class="secondary-button" data-subject="${subject}">${subject}</button>`).join("")}</div>
+      ${selected.map((subject) => `<section class="learning-next"><h2>${subject}</h2>
+        <ol class="test-list">${bookList.filter((book) => book.subject === subject).map((book) =>
+          `<li><button class="test-choice" data-book="${book.id}"><strong>${book.title}</strong></button></li>`,
+        ).join("")}</ol></section>`).join("")}`;
+    catalog.querySelectorAll<HTMLButtonElement>("[data-subject]").forEach((button) => {
+      button.addEventListener("click", () => this.openCatalog(true, button.dataset.subject));
+    });
+    catalog.querySelectorAll<HTMLButtonElement>("[data-book]").forEach((button) => {
+      button.addEventListener("click", () => this.openBook(button.dataset.book ?? ""));
+    });
+  }
+
+  private openBook(id: string): void {
+    const book = bookList.find((item) => item.id === id);
+    if (!book) return;
+    void this.load(book.title, book.id === "science-study", async (signal) => {
+      const response = await fetch(bookUrls[`../assets/${book.id}.pdf`], { signal });
+      if (!response.ok) throw new Error("The book could not load. Try another title.");
       return response.arrayBuffer();
     });
   }
@@ -202,6 +287,10 @@ export class PdfStudy {
       this.partIndex = 0;
       this.lastSource = undefined;
       this.showAnswer("");
+      const catalog = this.element("#study-catalog");
+      if (catalog) catalog.hidden = true;
+      this.element("#study-all")?.setAttribute("hidden", "");
+      this.setPageTitle(title);
       this.refreshPage();
       this.status(`PDF ready. ${pages.length} ${pages.length === 1 ? "page" : "pages"}.`);
       this.say(`${title}. ${pages.length} ${pages.length === 1 ? "page" : "pages"}. ${this.location()}. ${this.currentText()} ${readingHelp}`);

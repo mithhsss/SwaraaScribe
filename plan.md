@@ -1,5 +1,16 @@
 # SwaraScribe Implementation Plan
 
+## Current product structure
+
+The application has four separate sections. The original prototype plan below records the earlier implementation stages.
+
+1. **Learning Paths:** One ordered Evaporation course with five named audio topics, two practice questions per topic, and saved listening and practice progress.
+2. **Quizzes:** A stand-alone schedule for Science, Maths, and English. Each quiz has five or six questions and gives a score and corrections after submission.
+3. **Study PDFs:** A subject catalogue of bundled books. Learners can ask for book titles, open a book by name, navigate by page, and ask for evidence.
+4. **Learn Independently:** A named entry reserved for a future workflow.
+
+**Listen Later** is a utility for saved recordings. Voice navigation uses named destinations and includes spoken recovery when recognition cannot continue.
+
 ## Product goal
 
 SwaraScribe is a voice-operated practice examination prototype for blind and low-vision learners. A learner starts an exam, listens to questions and choices, answers by voice, corrects answers, reviews the paper, and submits it. Version 1 is a local English multiple-choice demo with a bundled sample paper.

@@ -1,27 +1,47 @@
 [
   {
-    "id": "roots",
-    "title": "How roots absorb water",
-    "transcript": "When you water a plant, most of the water enters through the roots. Tiny root hairs increase the area in contact with the soil. The water travels from the roots through the stem and reaches the leaves. Next time you water a pot, notice how the leaves can stay dry while the plant still gets water."
+    "id": "evap-01",
+    "title": "Why a puddle gets smaller",
+    "transcript": "Imagine walking past a puddle in the morning. By afternoon the puddle is smaller, but nobody has scooped the water out. Where did it go? At the surface, some particles of liquid water have enough energy to escape into the air. They are still water, but now they are an invisible gas called water vapour. That change from a liquid into a gas at the surface is called evaporation. Think of the top of the puddle as the meeting place between the water and the air. That is where evaporation happens. Keep that picture in mind. We are going to use it to explain a few things you notice every day.",
+    "questions": [
+      { "prompt": "A puddle shrinks on a dry day. What happened to some of its water?", "options": ["It became water vapour", "It turned into ice", "It stopped being water"], "answer": "A", "feedback": "The water is still water. Some of it changed into water vapour and mixed with the air." },
+      { "prompt": "Where does evaporation begin in a puddle?", "options": ["Only at its deepest point", "At the surface where water meets air", "Underneath the ground"], "answer": "B", "feedback": "Evaporation happens at the surface, where particles can escape into the air." }
+    ]
   },
   {
-    "id": "evaporation",
-    "title": "Where a puddle goes",
-    "transcript": "Imagine a puddle just after rain. A few hours later, it is smaller. At the surface, some liquid changes into water vapour and mixes with the air. This is evaporation. Water can evaporate below its boiling point. It is the same process that dries a wet shirt on a clothesline."
+    "id": "evap-02",
+    "title": "Evaporation and boiling",
+    "transcript": "Think about a wet towel hanging in the shade. It will dry even though it is nowhere near the temperature of boiling water. Evaporation can take place at ordinary temperatures because some particles at the surface already have enough energy to escape. Boiling is different. In a boiling pot, bubbles of water vapour form throughout the liquid and rise to the surface. You can hear the bubbling. When a towel dries, you do not hear or feel those bubbles. Both processes turn liquid water into a gas. The difference is where the change happens and the conditions it needs. Try using that distinction the next time someone says that all water must boil to become a gas.",
+    "questions": [
+      { "prompt": "A damp towel dries in the shade. Which process explains it?", "options": ["Freezing", "Boiling", "Evaporation"], "answer": "C", "feedback": "Water can evaporate from the towel even when it stays below boiling temperature." },
+      { "prompt": "What distinguishes boiling from evaporation?", "options": ["Bubbles of vapour form throughout the liquid", "Boiling always turns water into ice", "Only evaporation produces vapour"], "answer": "A", "feedback": "At boiling, vapour bubbles form inside the liquid. Evaporation happens at the surface." }
+    ]
   },
   {
-    "id": "condensation",
-    "title": "Why a cold glass gets wet",
-    "transcript": "Imagine holding a glass of cold water. The outside can become wet, even when the glass has no leak. Water vapour in the nearby air cools and becomes tiny drops of liquid. We call this condensation. Evaporation and condensation move water between its liquid and gas forms."
+    "id": "evap-03",
+    "title": "What helps clothes dry faster",
+    "transcript": "Imagine two identical wet towels. You spread one flat and leave the other folded into a small bundle. The spread towel has more wet surface exposed to air, so it will usually dry faster. Temperature and moving air matter too. In warmer conditions, more water particles can escape. A breeze carries away some of the moist air next to the towel, allowing evaporation to continue more quickly. On a very humid day, the air already contains more water vapour, so drying can take longer. In a fair comparison, change only one thing at a time. For example, hang two equally wet towels side by side and fold just one. Then compare how long each takes to dry.",
+    "questions": [
+      { "prompt": "Which towel will usually dry faster when all other conditions are the same?", "options": ["The towel folded tightly", "The towel spread out", "Both must dry at exactly the same rate"], "answer": "B", "feedback": "Spreading the towel exposes more wet surface to the air." },
+      { "prompt": "Why can a breeze help clothes dry?", "options": ["It carries away moist air beside the clothes", "It freezes the liquid water", "It adds more water to the fabric"], "answer": "A", "feedback": "Moving air replaces the moist air close to the fabric, which can speed drying." }
+    ]
   },
   {
-    "id": "magnets",
-    "title": "What a magnet attracts",
-    "transcript": "A magnet attracts iron and many kinds of steel. A steel paper clip often sticks to a magnet because the steel contains iron. A wooden ruler and a plastic cap do not stick. Some metals are not strongly attracted, so being made of metal alone does not tell you whether an object will stick."
+    "id": "evap-04",
+    "title": "Why evaporating water can cool you",
+    "transcript": "Picture stepping out of a bath with wet skin. You may feel cool as the water dries, especially if air moves across your skin. To change from liquid into vapour, water needs energy. Some of that energy comes from the skin and its surroundings as heat. Losing that heat can leave your skin a little cooler. Sweat works in a similar way. When sweat evaporates, it can help your body lose heat. On a humid day, sweat may stay on your skin longer because evaporation is slower. The important idea is the change into vapour. Simply having water on your skin does not create the same cooling effect as water taking energy from your skin while it evaporates.",
+    "questions": [
+      { "prompt": "Why can skin feel cooler as water evaporates from it?", "options": ["The vapour becomes ice immediately", "The wet skin stops absorbing air", "The water takes heat from the skin as it changes into vapour"], "answer": "C", "feedback": "Evaporation needs energy. Water can take some of that energy as heat from your skin." },
+      { "prompt": "In the same temperature, which air usually lets sweat evaporate faster?", "options": ["Drier air", "Very humid air", "Humidity cannot affect it"], "answer": "A", "feedback": "Sweat usually evaporates faster when the surrounding air holds less water vapour." }
+    ]
   },
   {
-    "id": "recap",
-    "title": "Science recap before the quiz",
-    "transcript": "Here are three ideas to remember. A plant takes up most water through its roots. Evaporation changes liquid water into water vapour at its surface. A magnet can attract an iron nail. For extra practice, think of one everyday example of each idea, and then check your understanding in the science quiz."
+    "id": "evap-05",
+    "title": "Evaporation and condensation together",
+    "transcript": "Let us put the whole idea together. A puddle loses liquid water by evaporation. Later, a cold glass may collect tiny drops on its outside. Those drops come from water vapour in the surrounding air. Air next to the cold glass cools, and some vapour turns back into liquid. That is condensation. You can remember the directions this way: evaporation sends liquid water into the air as gas, while condensation brings some of that gas back into liquid. Both processes matter in the water cycle. Before we finish, think of a wet floor drying in the shade and then of droplets on a cold glass. In the first case, liquid becomes gas. In the second case, gas becomes liquid.",
+    "questions": [
+      { "prompt": "Where does the water on the outside of a cold glass come from?", "options": ["Water vapour in the surrounding air", "The glass creating new water", "Ice appearing inside the glass"], "answer": "A", "feedback": "Water vapour in the air cools near the glass and condenses into droplets." },
+      { "prompt": "A wet floor dries in the shade. Later you find droplets on a cold bottle. What happened in that order?", "options": ["Condensation, then evaporation", "Freezing, then boiling", "Evaporation, then condensation"], "answer": "C", "feedback": "The floor loses liquid water as vapour. Vapour later becomes liquid on the cold bottle." }
+    ]
   }
 ]

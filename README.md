@@ -20,42 +20,36 @@ Open the local URL printed by Vite in Chrome and wait for **Listening for your c
 
 On the home screen, activate **Start voice** with Enter or a click and allow microphone access once. SwaraScribe reads the available sections. Say **what can I say** for commands on the current screen, **where am I** for your location, or **go back**, **home**, or **open Listen Later** from anywhere. Press **Escape** to stop playback and voice mode. Keyboard controls work throughout.
 
-## Learn and follow a path
+## Learning Paths
 
-- Open **Learn** to browse the three science lessons. Say **lesson two** for evaporation, **give me an example** to hear it applied, and **try a question** to practise. Say an option to receive immediate feedback.
-- Open **Learning Paths** and say **continue my path** to pick up the first unfinished lesson. Answer each lesson's practice question correctly to complete it. Progress is saved in this browser.
-- After practising all three lessons, say **continue my path** or **start path quiz** from the path screen. The path quiz has its own attempt and uses the existing voice exam controls.
-- Submit either science quiz and say **review what I missed** to open lessons for incorrect or unanswered questions. Say **back to results** to return to the answer sheet.
+Open **Learning Paths** and say **start evaporation** to begin or resume the course. It has five episodes, each with a longer recording and two questions.
 
-The lessons and feedback are bundled content. They use the same speech recognition and read-aloud controls as the quiz.
+1. Why a puddle gets smaller
+2. Evaporation and boiling
+3. What helps clothes dry faster
+4. Why evaporating water can cool you
+5. Evaporation and condensation together
 
-### Listen to today’s lecture plan
+Say a topic title to open it directly. When the recording ends, SwaraScribe starts the practice questions and explains your answers. Say **next topic** when you are ready. Playback and practice progress are saved in this browser. **Pause**, **rewind ten seconds**, **replay**, and **save for later** work during recordings. Say **open Listen Later** to find a saved topic.
 
-Open **Learning Paths → Today’s lecture plan**, or say **lecture plan**. SwaraScribe announces the five voice notes and how many are completed or pending. Say **play voice note two**, **pause**, **rewind ten seconds**, **replay**, or **next note**. Each recording also has a transcript.
+## Quizzes
 
-Say **save for later** to bookmark the current note, then **open Listen Later** from any screen to find it. Bookmarks, completion, and unfinished playback positions stay in this browser. Listening to all five notes unlocks the same path quiz as finishing the three lesson practices.
+Open **Quizzes**. SwaraScribe announces today's demo schedule for Science, Maths, and English. Say **attend quiz one**, or **attend Everyday Science Quiz**. Every quiz has five or six questions and is available independently of the learning path.
 
-The microphone stays active during a recording so you can pause it by voice. Headphones help the microphone hear you over the narration. App prompts pause the recording and microphone. Say **play** after the prompt to resume. If Chrome blocks voice-initiated playback, activate the **Play** button.
+- Say **option A**, **option B**, **option C**, or **option D**, then **yes** to save and advance.
+- Say **review this** to flag the question, **go to question two** to jump, or **review answers** to hear your choices before submitting.
+- Say **go back to the home page** or **pause test** to leave. The quiz will resume from the last saved question.
+- Say **submit exam**, then **yes** to receive your score. **Review my results** speaks the corrections and reasons within the results section.
 
-## Study a PDF
+## Study PDFs
 
-- Open **Study a PDF**. Say **open sample PDF** to try *Water in the Air*, or use **Choose PDF** to open your own notes. Use a text-based PDF up to 10 MB and 30 pages. Scans need OCR first, and complex layouts may extract out of order.
-- Say **read page**, **next** for the next short section, or **go to page two** for a particular page. Each section is read with its page number.
-- Say **explain this** for a prepared explanation in the sample or a short key passage from an uploaded page.
-- Say **ask a question**, then ask about the document, or use the text box. The reader finds a matching passage and reads its page number. Say **where does it say that** to open the evidence. When it cannot find a match, it tells you.
+Open **Study PDFs**. Say **list books** to hear the catalogue, or say **Science**, **Maths**, or **English**. Say **open Water in the Air**, **Everyday Magnets**, **Fractions in Everyday Life**, or **Context Clues** to open a title. The library comes with these PDFs.
 
-PDF.js runs in the browser and opens files locally. The PDF tutor uses prepared sample explanations and passage matching, with no model downloads or API keys. The document itself stays on the device, while spoken questions use the browser speech service described below.
+Say **read page**, **go to page two**, **explain this**, or **ask a question**. SwaraScribe reads a passage and cites the page when it finds a match. **Where does it say that?** opens the source. The reader uses local text extraction, prepared explanations for *Water in the Air*, and passage matching for the other titles.
 
-## Take the practice exam
+## Learn Independently
 
-1. SwaraScribe announces the schedule. Say **test one**, **test two**, or **test three** to open a paper.
-2. Listen to the question and choices. Say **read again** to repeat them. Say **option A**, **option B**, **option C**, or **option D**, then **yes** to save and advance, **no** to cancel, or another option.
-3. Say **review this** to flag the question, or **unflag this** to clear the flag. Say **how many questions are remaining** for the total, unanswered count, and flagged count. The question screen shows progress inline. Open **Review answers** to jump to a specific question with the keyboard.
-4. Say **review answers** to hear the whole paper summary, **review flagged** to open the first flagged question, or **next flagged** to cycle through them. **Go to question two** jumps directly to a question.
-5. Say **pause test** to return to the schedule. Confirmed answers, flags, and question position are saved in this browser. Choose the same test to resume.
-6. Say **submit exam**, then **yes** to submit. You can reopen submitted sheets from the schedule and download them as text. Say **back to tests** to return to the schedule.
-
-The microphone waits while SwaraScribe reads aloud and quietly reopens when a listening window ends without speech. **Turn voice off** stops listening. All exam actions have keyboard controls. Progress is stored per paper in this browser. The bundled schedule is for demonstration, and clearing site data clears its local attempts.
+This section is listed on the home screen and announces that it is coming soon.
 
 ## Speech and privacy
 
@@ -63,7 +57,7 @@ SwaraScribe uses the browser's Web Speech API. Speech recognition transcribes En
 
 ## Verify
 
-`npm run build` type-checks and bundles the app. On Node.js 22.18 or newer, run `node --test tests/*.test.mjs`. For a microphone check, open **Learning Paths**, continue the path, practise each lesson, and take the path quiz. Submit it with at least one incorrect or unanswered question and say **review what I missed** to check the return to a relevant lesson.
+`npm run build` type-checks and bundles the app. On Node.js 22.18 or newer, run `node --test tests/*.test.mjs`. For a microphone check, start evaporation, finish a recording, and answer both practice questions. Say **go back to the home page**, open a scheduled quiz, and submit it. Then open a library book by title and ask for a page citation.
 
 ## Design references
 

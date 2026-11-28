@@ -2,6 +2,7 @@ export interface NoteProgress {
   saved: boolean;
   completed: boolean;
   second: number;
+  practised?: number;
 }
 
 const key = "swarascribe.voice-notes.v1";
@@ -21,6 +22,7 @@ export function loadAudioProgress(ids: readonly string[]): Map<string, NoteProgr
         saved: note.saved === true,
         completed: note.completed === true,
         second: typeof note.second === "number" && Number.isFinite(note.second) ? Math.max(0, note.second) : 0,
+        ...(typeof note.practised === "number" && Number.isInteger(note.practised) && note.practised > 0 ? { practised: note.practised } : {}),
       });
     }
   } catch {

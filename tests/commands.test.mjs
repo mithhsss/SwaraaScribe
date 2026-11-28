@@ -50,8 +50,8 @@ test("recognizes learning navigation and keeps lesson choice distinct from quiz 
   assert.deepEqual(parseCommand("open topic 3"), { kind: "lesson", lesson: 3 });
   for (const [phrase, kind] of [
     ["learning paths", "paths"], ["continue my path", "continuePath"],
-    ["give me an example", "example"], ["try a question", "practice"], ["explain again", "explain"],
-    ["start path quiz", "pathQuiz"], ["review what I missed", "missed"], ["back to results", "results"],
+    ["try a question", "practice"], ["explain again", "repeat"],
+    ["review what I missed", "missed"], ["back to results", "results"],
   ]) {
     assert.deepEqual(parseCommand(phrase), { kind });
   }
@@ -69,4 +69,13 @@ test("recognizes numbered voice notes and keeps the exam pause command distinct"
   ]) {
     assert.deepEqual(parseCommand(phrase), { kind });
   }
+});
+
+test("opens named sections from any screen and accepts scheduled quiz commands", () => {
+  assert.deepEqual(parseCommand("Go back to the home page"), { kind: "home" });
+  assert.deepEqual(parseCommand("Go to the quizzes page"), { kind: "tests" });
+  assert.deepEqual(parseCommand("Go back to the PDF library"), { kind: "study" });
+  assert.deepEqual(parseCommand("Open Learn Independently"), { kind: "learn" });
+  assert.deepEqual(parseCommand("Teach me evaporation"), { kind: "continuePath" });
+  assert.deepEqual(parseCommand("Attend quiz one"), { kind: "test", test: 1 });
 });

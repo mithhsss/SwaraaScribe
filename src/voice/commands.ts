@@ -9,10 +9,10 @@ export type Command =
   | { kind: "voiceNote"; note: number; play: boolean }
   | { kind: "repeat" | "next" | "previous" | "review" | "submit" | "yes" | "no" | "change" | "stop"
       | "flag" | "unflag" | "flagged" | "nextFlagged" | "progress" | "tests" | "help" | "pause"
-      | "home" | "back" | "learn" | "paths" | "continuePath" | "explain" | "example" | "practice" | "pathQuiz" | "missed" | "results"
+      | "home" | "back" | "learn" | "paths" | "continuePath" | "practice" | "missed" | "results"
       | "audioPlan" | "listenLater" | "audioPlay" | "audioPause" | "audioRewind" | "audioReplay" | "audioTranscript"
-      | "audioSave" | "audioUnsave" | "audioNext" | "audioPrevious" | "backToLesson" | "orientation"
-      | "study" | "studySample" | "studyRead" | "studyExplain" | "studyAsk" | "studySource" | "studyNextPage" | "studyPreviousPage" };
+      | "audioSave" | "audioUnsave" | "audioNext" | "audioPrevious" | "orientation"
+      | "study" | "studyLibrary" | "studySample" | "studyRead" | "studyExplain" | "studyAsk" | "studySource" | "studyNextPage" | "studyPreviousPage" };
 
 const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ...["read again", "repeat", "repeat the question", "read the question", "repeat the options"].map((text) => [text, "repeat"] as const),
@@ -33,16 +33,19 @@ const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ["yes", "yes"], ["yes please", "yes"], ["confirm", "yes"],
   ["no", "no"], ["no thanks", "no"], ["cancel", "no"],
   ["change answer", "change"], ["change my answer", "change"], ["stop voice", "stop"],
-  ["home", "home"], ["go home", "home"], ["go back", "back"],
+  ["home", "home"], ["go home", "home"], ["home page", "home"], ["go back", "back"],
   ["learn", "learn"], ["open learn", "learn"], ["browse lessons", "learn"],
+  ["learn independently", "learn"], ["learn anything new", "learn"], ["learn anything", "learn"],
   ["learning path", "paths"], ["learning paths", "paths"], ["open learning paths", "paths"],
+  ["evaporation", "paths"], ["evaporation path", "paths"],
   ["continue my path", "continuePath"], ["continue path", "continuePath"], ["learn this path", "continuePath"],
-  ["example", "example"], ["give me an example", "example"], ["show an example", "example"],
-  ["try a question", "practice"], ["practice", "practice"], ["try again", "practice"],
-  ["explain again", "explain"], ["next lesson", "next"], ["previous lesson", "previous"],
-  ["start path quiz", "pathQuiz"], ["take path quiz", "pathQuiz"], ["start the path quiz", "pathQuiz"],
-  ["review what i missed", "missed"], ["review missed topics", "missed"], ["back to results", "results"],
-  ["open quiz", "tests"], ["quiz", "tests"],
+  ["start evaporation", "continuePath"], ["continue evaporation", "continuePath"], ["teach me evaporation", "continuePath"],
+  ["learn evaporation", "continuePath"],
+  ["try a question", "practice"], ["practice", "practice"], ["practise", "practice"], ["try again", "practice"],
+  ["explain again", "repeat"], ["next lesson", "audioNext"], ["previous lesson", "audioPrevious"],
+  ["review what i missed", "missed"], ["review missed topics", "missed"], ["review my results", "missed"],
+  ["back to results", "results"], ["go back to results", "results"],
+  ["open quiz", "tests"], ["quiz", "tests"], ["quizzes", "tests"], ["scheduled quizzes", "tests"],
   ["lecture plan", "audioPlan"], ["open lecture plan", "audioPlan"], ["today s lecture plan", "audioPlan"],
   ["voice notes", "audioPlan"], ["back to notes", "audioPlan"],
   ["listen later", "listenLater"], ["open listen later", "listenLater"], ["saved notes", "listenLater"],
@@ -52,12 +55,14 @@ const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ["replay", "audioReplay"], ["play it again", "audioReplay"], ["play it once again", "audioReplay"], ["start over", "audioReplay"],
   ["save for later", "audioSave"], ["save it for later", "audioSave"], ["save it to listen to later", "audioSave"],
   ["save to listen later", "audioSave"], ["remove from listen later", "audioUnsave"], ["unsave note", "audioUnsave"],
-  ["next note", "audioNext"], ["next voice note", "audioNext"],
-  ["previous note", "audioPrevious"], ["previous voice note", "audioPrevious"],
+  ["next note", "audioNext"], ["next voice note", "audioNext"], ["next topic", "audioNext"],
+  ["previous note", "audioPrevious"], ["previous voice note", "audioPrevious"], ["previous topic", "audioPrevious"],
   ["read transcript", "audioTranscript"], ["read the transcript", "audioTranscript"],
   ["where am i", "orientation"], ["where am i now", "orientation"], ["what can i say", "help"],
-  ["back to lesson", "backToLesson"], ["return to lesson", "backToLesson"],
-  ["study a pdf", "study"], ["study pdf", "study"], ["open pdf study", "study"],
+  ["back to lesson", "back"], ["return to lesson", "back"],
+  ["study a pdf", "study"], ["study pdf", "study"], ["study pdfs", "study"], ["open pdf study", "study"],
+  ["pdf library", "study"], ["library", "studyLibrary"], ["back to library", "studyLibrary"],
+  ["list books", "studyLibrary"], ["read the book titles", "studyLibrary"],
   ["open sample pdf", "studySample"], ["open sample", "studySample"], ["sample pdf", "studySample"],
   ["read page", "studyRead"], ["read this page", "studyRead"], ["read section", "studyRead"],
   ["explain this", "studyExplain"], ["explain this page", "studyExplain"],
@@ -75,7 +80,13 @@ const options: ReadonlyMap<string, OptionKey> = new Map([
 const numbers = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 export function parseCommand(transcript: string, choosingTest = false): Command | undefined {
-  const text = transcript.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim().replace(/\s+/g, " ");
+  const raw = transcript.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim().replace(/\s+/g, " ");
+  const destination = /^(?:go back to|go to|open|back to) (?:the )?(.+?)(?: page)?$/.exec(raw);
+  const navigation = destination && phrases.get(destination[1]);
+  if (navigation === "home" || navigation === "paths" || navigation === "learn" ||
+      navigation === "tests" || navigation === "study" || navigation === "studyLibrary" ||
+      navigation === "audioPlan" || navigation === "listenLater") return { kind: navigation };
+  const text = raw;
   const voiceNote = /^(?:(play|open|listen to) )?(?:voice )?note (\d+|[a-z]+)$/.exec(text);
   if (voiceNote) {
     const number = /^\d+$/.test(voiceNote[2]) ? Number(voiceNote[2]) : numbers.indexOf(voiceNote[2]);
@@ -93,7 +104,7 @@ export function parseCommand(transcript: string, choosingTest = false): Command 
     const number = /^\d+$/.test(lesson[1]) ? Number(lesson[1]) : numbers.indexOf(lesson[1]);
     if (Number.isSafeInteger(number) && number > 0) return { kind: "lesson", lesson: number };
   }
-  const test = /^(?:(?:start|choose|select) )?test (\d+|[a-z]+)$/.exec(text);
+  const test = /^(?:(?:start|choose|select|attend|open) )?(?:test|quiz) (\d+|[a-z]+)$/.exec(text);
   const testNumber = test?.[1] ?? (choosingTest ? text : "");
   const selection = /^\d+$/.test(testNumber) ? Number(testNumber) : numbers.indexOf(testNumber);
   if (Number.isSafeInteger(selection) && selection > 0) return { kind: "test", test: selection };
