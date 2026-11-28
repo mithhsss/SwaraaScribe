@@ -2,19 +2,25 @@
 
 SwaraScribe is a voice-operated practice exam prototype for blind and low-vision learners. The learner listens to questions, answers by voice, corrects responses, reviews the paper, and submits.
 
-## Project status
+## Requirements
 
-The implementation plan is in [plan.md](plan.md). Work proceeds in small documented steps, with one focused Git commit per completed step.
+- Node.js 20 or newer
+- npm
 
-## Current setup
+## Run locally
 
-The first implementation step is being prepared. The initial demo will include a three-question sample exam and will not require API keys. Browser microphone access requires localhost or HTTPS and the learner must grant permission.
+```sh
+npm install
+npm run dev
+```
 
-## Planned workflow
+Open the local URL printed by Vite. The current milestone is the project foundation. The next milestone adds the accessible learner interface and keyboard flow. The demo will use a bundled three-question sample paper and will not require API keys.
 
-1. Start the app and choose **Start voice exam**.
-2. Listen to the question and answer choices.
-3. Speak an answer and confirm or correct it.
-4. Review answers and submit the practice paper.
+Microphone access for the later voice workflow requires `localhost` or HTTPS and the learner must grant permission. The current browser speech-recognition option may send audio to a browser-provided cloud service. See the privacy note and offline-engine evaluation in [plan.md](plan.md).
 
-See [plan.md](plan.md) for scope, delivery steps, acceptance criteria, and planned commit messages.
+## Project workflow
+
+1. Install dependencies and run the Vite development server.
+2. Implement and verify each milestone in [plan.md](plan.md).
+3. Update this README as setup and features change.
+4. Commit each completed milestone with the message listed in the plan.

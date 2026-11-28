@@ -2,55 +2,112 @@
 
 ## Product goal
 
-SwaraScribe is a voice-operated practice examination prototype for blind and low-vision learners. A learner starts an exam, listens to questions and choices, answers by voice, corrects answers, reviews the paper, and submits it. The first version is a local English multiple-choice demo with a bundled sample paper.
+SwaraScribe is a voice-operated practice examination prototype for blind and low-vision learners. A learner starts an exam, listens to questions and choices, answers by voice, corrects answers, reviews the paper, and submits it. Version 1 is a local English multiple-choice demo with a bundled sample paper.
 
 ## Scope and constraints
 
-- A judge must be able to start the main demo without API keys.
-- The core learner flow must be usable with speech after initial microphone permission.
+- The main demo must start without API keys.
+- The core learner flow must work by speech after the initial microphone permission.
 - Keep a visible interface for setup, status, and review, with keyboard access as a fallback.
-- Use local speech recognition where practical. Start with browser speech recognition for the first working slice, then evaluate a bundled local Whisper or Vosk service against the target laptop before choosing the packaged engine.
+- Speech recognition: start with browser speech recognition (Web Speech API), then evaluate a local offline engine (Vosk or Whisper) on the target laptop before choosing the packaged engine.
 - Spoken feedback uses browser text-to-speech.
-- The first paper is a three-question sample. PDF upload is a later step and will support a documented, constrained format.
+- The first paper is a three-question sample. PDF upload comes later and supports one documented format.
 - This is a practice prototype, not an approved high-stakes examination system.
+
+> **Honesty note:** Chrome's Web Speech API sends audio to a cloud service. It is not local or offline. Describe it as "browser speech recognition (cloud)" until the offline engine replaces it.
+
+## Stack
+
+| Layer    | Choice                                                                                    |
+| -------- | ----------------------------------------------------------------------------------------- |
+| Frontend | Vite + vanilla TypeScript                                                                 |
+| Backend  | None until Step 5, then FastAPI + `pdfplumber` for PDF parsing                            |
+| Voice    | `SpeechEngine` interface with `WebSpeechEngine` (now) and `VoskEngine` (later)            |
+| TTS      | `speechSynthesis`                                                                         |
+| State    | Single exam state machine: `idle → reading → listening → confirming → review → submitted` |
+
+## Project layout
+
+```
+swarascribe/
+├─ docs/PLAN.md
+├─ README.md
+├─ data/sample-paper.json
+├─ src/
+│  ├─ main.ts
+│  ├─ state/examMachine.ts
+│  ├─ voice/{engine.ts, webSpeech.ts, tts.ts, commands.ts}
+│  ├─ ui/{start.ts, exam.ts, review.ts}
+│  └─ lib/{paper.ts, answerSheet.ts}
+├─ server/            # Step 5 only
+├─ Dockerfile
+└─ docker-compose.yml
+```
 
 ## Delivery steps
 
 ### Step 1 — Project foundation and workflow
 
-Create this plan, a README with setup and demo instructions, and a small runnable application skeleton. Confirm the GitHub remote and commit the project foundation.
-
-**Commit:** `docs: define SwaraScribe build plan and workflow`
+- Create this plan, a README with setup and demo instructions, and a Vite skeleton.
+- Add `data/sample-paper.json` with three questions.
+- Confirm the GitHub remote.
+- **Verify:** `npm run dev` loads a blank page.
+- **Commit:** `feat: scaffold Vite app and sample paper`
 
 ### Step 2 — Accessible exam interface
 
-Build the start screen and exam screen with large readable controls, clear listening/speaking status, sample questions, and keyboard navigation. Keep all exam state in the app.
-
-**Commit:** `feat: add accessible practice exam interface`
+- Start screen and exam screen with large readable controls.
+- `aria-live` status region showing listening / speaking state.
+- Focus management and a full keyboard path.
+- All exam state lives in the app.
+- **Verify:** complete the sample paper with keyboard only and with a screen reader.
+- **Commit:** `feat: add accessible practice exam interface`
 
 ### Step 3 — Voice interaction
 
-Add start/stop voice mode, speech recognition, spoken question and choices, answer confirmation, repeat, next, previous, review, correction, and submit commands. Pause recognition while text-to-speech is speaking. Handle unsupported microphone/recognition states with clear guidance.
-
-**Commit:** `feat: add voice-operated exam workflow`
+- Start/stop voice mode, speech recognition, spoken question and choices.
+- Command grammar in `commands.ts`: `option A–D`, `repeat`, `next`, `previous`, `change answer`, `review`, `submit`, `yes`, `no`.
+- Confirm before saving: "You chose B. Say yes to confirm."
+- Pause recognition while text-to-speech is speaking.
+- Handle: mic denied, unsupported browser, no speech heard (re-prompt after timeout), low-confidence match (ask again).
+- **Verify:** unit tests for the command parser, including misheard variants ("bee", "see", "be"); manual run in Chrome.
+- **Commit:** `feat: add voice-operated exam workflow`
 
 ### Step 4 — Review and answer sheet
 
-Add a spoken review of saved answers and unanswered questions, a confirmation before submission, and a final answer sheet that reflects corrections.
-
-**Commit:** `feat: add answer review and submission summary`
+- Spoken review of saved answers and unanswered questions.
+- Jump to a question by number.
+- Two-step confirmation before submission.
+- Final answer sheet reflecting corrections.
+- **Verify:** the sheet matches corrected answers exactly.
+- **Commit:** `feat: add answer review and submission summary`
 
 ### Step 5 — Teacher paper import
 
-Add upload and preview for a text-based PDF using one documented multiple-choice layout. Keep the sample paper available. If extraction fails, explain the supported format.
-
-**Commit:** `feat: import and preview supported exam PDFs`
+- Upload and preview for a text-based PDF in one documented layout, e.g. `1. Question text` followed by `A) … B) … C) … D) …`.
+- Let the teacher fix parsing errors in the preview before use.
+- On failure, show and speak the supported format.
+- Sample paper stays the default.
+- **Verify:** two valid PDFs and two broken ones.
+- **Commit:** `feat: import and preview supported exam PDFs`
 
 ### Step 6 — Packaging and final documentation
 
-Add Dockerfile and docker-compose.yml, document microphone permissions and first-run model/download behavior, and verify a fresh checkout can start without secrets. Add demo script and pitch-deck source notes.
+- Dockerfile and `docker-compose.yml`.
+- Document microphone permissions (requires `localhost` or HTTPS) and first-run model download behavior.
+- Demo script and pitch-deck source notes.
+- **Verify:** fresh clone → `docker compose up --build` → full demo works without secrets.
+- **Commit:** `build: package SwaraScribe with Docker Compose`
 
-**Commit:** `build: package SwaraScribe with Docker Compose`
+## Offline engine decision (after Step 3)
+
+Test Vosk (small English model, ~50 MB, WASM in browser) against Whisper. Recommendation: Vosk. The command vocabulary is tiny, so a constrained grammar gives high accuracy and low latency on weak laptops. Whisper is heavier and slower for short commands.
+
+## Risks
+
+- **A/B/C/D misrecognition** is the main failure mode. Mitigation: confirmation step and constrained vocabulary.
+- **Autoplay and mic permission rules.** Mitigation: require one explicit start gesture.
+- **Demo-day network.** Mitigation: record the demo on the offline engine if ready, otherwise keep a Chrome fallback recording.
 
 ## Acceptance checklist
 
@@ -65,4 +122,4 @@ Add Dockerfile and docker-compose.yml, document microphone permissions and first
 
 ## Workflow
 
-Work in small steps. At each step, implement one deliverable, run the relevant local verification, update README documentation, and create a commit with the message listed above. Keep the public demo usable with the bundled sample paper even if PDF import or an optional speech engine is unavailable.
+Work in small steps. For each step: implement one deliverable, run its verification, update the README, and commit with the message listed above. Keep the public demo usable with the bundled sample paper even if PDF import or the optional offline speech engine is unavailable.
