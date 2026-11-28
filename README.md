@@ -14,7 +14,11 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite in Chrome. Select **Start test**, allow microphone access when prompted, and wait for **Listening for your command** before speaking. The demo schedule contains three bundled practice tests.
+Open the local URL printed by Vite in Chrome and wait for **Listening for your command** before speaking.
+
+## Start with voice
+
+On the home screen, activate **Start voice** with Enter or a click and allow microphone access once. SwaraScribe reads the available sections. Say **what can I say** for commands on the current screen, **where am I** for your location, or **go back**, **home**, or **open Listen Later** from anywhere. Press **Escape** to stop playback and voice mode. Keyboard controls work throughout.
 
 ## Learn and follow a path
 
@@ -25,11 +29,13 @@ Open the local URL printed by Vite in Chrome. Select **Start test**, allow micro
 
 The lessons and feedback are bundled content. They use the same speech recognition and read-aloud controls as the quiz.
 
-### Watch the evaporation video
+### Listen to today’s lecture plan
 
-In **Learn**, open **lesson two** and say **watch video**. Say **play**, **pause**, or **rewind ten seconds** to control the narrated clip. Say **read transcript** to pause playback and hear the transcript, or **back to lesson** to continue studying. English captions are available from the player's controls.
+Open **Learning Paths → Today’s lecture plan**, or say **lecture plan**. SwaraScribe announces the five voice notes and how many are completed or pending. Say **play voice note two**, **pause**, **rewind ten seconds**, **replay**, or **next note**. Each recording also has a transcript.
 
-The clip, captions, and transcript ship with the app. Voice commands remain active during video playback, so headphones help keep the narration out of the microphone. While the app itself reads a prompt or transcript, it pauses video playback and speech recognition. If Chrome blocks voice-initiated playback, use the keyboard-accessible **Play** button.
+Say **save for later** to bookmark the current note, then **open Listen Later** from any screen to find it. Bookmarks, completion, and unfinished playback positions stay in this browser. Listening to all five notes unlocks the same path quiz as finishing the three lesson practices.
+
+The microphone stays active during a recording so you can pause it by voice. Headphones help the microphone hear you over the narration. App prompts pause the recording and microphone. Say **play** after the prompt to resume. If Chrome blocks voice-initiated playback, activate the **Play** button.
 
 ## Study a PDF
 
@@ -44,7 +50,7 @@ PDF.js runs in the browser and opens files locally. The PDF tutor uses prepared 
 
 1. SwaraScribe announces the schedule. Say **test one**, **test two**, or **test three** to open a paper.
 2. Listen to the question and choices. Say **read again** to repeat them. Say **option A**, **option B**, **option C**, or **option D**, then **yes** to save and advance, **no** to cancel, or another option.
-3. Say **review this** to flag the question, or **unflag this** to clear the flag. Say **how many questions are remaining** for the total, unanswered count, and flagged count. The sidebar shows each question’s status and lets you jump with a click or the keyboard.
+3. Say **review this** to flag the question, or **unflag this** to clear the flag. Say **how many questions are remaining** for the total, unanswered count, and flagged count. The question screen shows progress inline. Open **Review answers** to jump to a specific question with the keyboard.
 4. Say **review answers** to hear the whole paper summary, **review flagged** to open the first flagged question, or **next flagged** to cycle through them. **Go to question two** jumps directly to a question.
 5. Say **pause test** to return to the schedule. Confirmed answers, flags, and question position are saved in this browser. Choose the same test to resume.
 6. Say **submit exam**, then **yes** to submit. You can reopen submitted sheets from the schedule and download them as text. Say **back to tests** to return to the schedule.

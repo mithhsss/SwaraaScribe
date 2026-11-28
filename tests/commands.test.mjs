@@ -57,12 +57,15 @@ test("recognizes learning navigation and keeps lesson choice distinct from quiz 
   }
 });
 
-test("recognizes media controls without changing the exam pause command", () => {
+test("recognizes numbered voice notes and keeps the exam pause command distinct", () => {
+  assert.deepEqual(parseCommand("play voice note two"), { kind: "voiceNote", note: 2, play: true });
+  assert.deepEqual(parseCommand("open voice note 3"), { kind: "voiceNote", note: 3, play: false });
   for (const [phrase, kind] of [
-    ["watch video", "video"], ["play", "videoPlay"], ["pause", "videoPause"],
-    ["rewind ten seconds", "videoRewind"], ["rewind 10 seconds", "videoRewind"],
-    ["read transcript", "videoTranscript"], ["back to lesson", "backToLesson"],
-    ["pause test", "pause"],
+    ["lecture plan", "audioPlan"], ["play", "audioPlay"], ["pause", "audioPause"],
+    ["rewind ten seconds", "audioRewind"], ["rewind 10 seconds", "audioRewind"],
+    ["replay", "audioReplay"], ["save it to listen to later", "audioSave"],
+    ["read transcript", "audioTranscript"], ["open Listen Later", "listenLater"],
+    ["what can I say", "help"], ["where am I", "orientation"], ["pause test", "pause"],
   ]) {
     assert.deepEqual(parseCommand(phrase), { kind });
   }

@@ -4,7 +4,7 @@ import { papers, sciencePaper, sciencePathQuiz } from "./exam/papers";
 import type { Paper } from "./exam/papers";
 import { loadLessonProgress, missedLessons, saveLessonProgress, scienceLessons } from "./learning/science";
 import { lessonList, pathTitle, practiceChoices } from "./learning/views";
-import { videoHelp, videoMarkup, videoTitle, videoTranscript } from "./learning/video";
+import { AudioNotes } from "./learning/audioNotes";
 import { PdfStudy } from "./study/study";
 import { parseCommand } from "./voice/commands";
 import type { Command, OptionKey } from "./voice/commands";
@@ -25,9 +25,9 @@ let attempt = newAttempt();
 let answers = attempt.answers;
 const attempts = new Map([...papers, sciencePathQuiz].map((test) => [test.id, loadAttempt(test)]));
 let storageAvailable = true;
-type LearningScreen = "learn" | "paths" | "lesson" | "example" | "practice" | "feedback" | "missed" | "video";
+type LearningScreen = "learn" | "paths" | "lesson" | "example" | "practice" | "feedback" | "missed";
 type LessonSource = "learn" | "paths" | "missed";
-type Screen = "start" | "tests" | "question" | "review" | "submit" | "submitted" | "pdf" | LearningScreen;
+type Screen = "start" | "tests" | "question" | "review" | "submit" | "submitted" | "pdf" | "audio" | LearningScreen;
 let screen: Screen = "start";
 const lessonIndices = scienceLessons.map((_, index) => index);
 const completedLessons = loadLessonProgress();
@@ -41,6 +41,25 @@ let speechTurn = 0;
 let activeListening: ReturnType<WebSpeechEngine["listen"]> | undefined;
 let voiceStatus = "";
 const pdfStudy = new PdfStudy({ root: app, voiceControls, bindVoiceControls, speak: prompt, home: showHome });
+const audioNotes = new AudioNotes({
+  root: app, voiceControls, bindVoiceControls, speak: prompt, home: showHome,
+  path: () => showLearning("paths"), quiz: openPathQuiz,
+});
+
+function showAudioNotes(collection: "plan" | "saved", readWithoutVoice = false): void {
+  leavePdfStudy();
+  screen = "audio";
+  pendingOption = undefined;
+  audioNotes.open(collection, readWithoutVoice);
+}
+
+function openVoiceNote(number: number, autoplay: boolean): void {
+  const fromOutside = screen !== "audio";
+  leavePdfStudy();
+  screen = "audio";
+  pendingOption = undefined;
+  audioNotes.openNumber(number, autoplay, fromOutside);
+}
 
 function leavePdfStudy(): void {
   if (screen === "pdf") pdfStudy.leave();
@@ -51,7 +70,7 @@ function showPdfStudy(readWithoutVoice = false): void {
     void prompt(pdfStudy.hint);
     return;
   }
-  pauseLessonVideo();
+  audioNotes.leave();
   screen = "pdf";
   pendingOption = undefined;
   pdfStudy.open(readWithoutVoice);
@@ -66,14 +85,16 @@ function setVoiceStatus(message: string): void {
 function syncVoiceButton(): void {
   const toggle = app.querySelector("#voice-toggle");
   if (!toggle) return;
-  toggle.textContent = voiceEnabled ? "Turn voice off" : "Turn voice on";
+  toggle.classList.toggle("primary-button", screen === "start");
+  toggle.classList.toggle("text-button", screen !== "start");
+  toggle.textContent = voiceEnabled ? "Turn voice off" : "Start voice";
 }
 
 function voiceControls(): string {
   return `
     <div class="voice-controls">
       <div class="voice-actions">
-        <button type="button" class="secondary-button" id="read-again">Read again</button>
+        ${screen === "start" ? "" : '<button type="button" class="secondary-button" id="read-again">Read again</button>'}
         <button type="button" class="text-button" id="voice-toggle" ${voice.canListen ? "" : "hidden"}></button>
       </div>
       <p id="voice-status" role="status"></p>
@@ -88,7 +109,7 @@ function bindVoiceControls(): void {
     void prompt(repeatPrompt(), true);
   });
   app.querySelector("#voice-toggle")?.addEventListener("click", () => {
-    if (voiceEnabled) stopVoice("Voice commands are off. You can still use the exam controls.");
+    if (voiceEnabled) stopVoice("Voice commands are off. You can still use the keyboard controls.");
     else {
       voiceEnabled = true;
       syncVoiceButton();
@@ -139,7 +160,7 @@ function testsPrompt(): string {
 
 function showTests(prefix = "", readWithoutVoice = false): void {
   leavePdfStudy();
-  pauseLessonVideo();
+  audioNotes.leave();
   screen = "tests";
   pendingOption = undefined;
   renderTests();
@@ -157,7 +178,7 @@ function openTest(index: number): void {
 
 function openPaper(selected: Paper): void {
   leavePdfStudy();
-  pauseLessonVideo();
+  audioNotes.leave();
   paper = selected;
   questions = paper.questions;
   const saved = attempts.get(paper.id);
@@ -185,7 +206,7 @@ function pathQuizAction(): string {
 
 function showLearning(next: LearningScreen, readWithoutVoice = false): void {
   leavePdfStudy();
-  pauseLessonVideo();
+  audioNotes.leave();
   screen = next;
   pendingOption = undefined;
   renderLearning(next);
@@ -207,17 +228,24 @@ function openLesson(index: number, source: LessonSource = lessonSource): void {
 }
 
 function openPathQuiz(): void {
-  if (completedLessons.size < scienceLessons.length) {
-    void prompt(`${pathProgress()} Answer each lesson’s practice question correctly to unlock the path quiz.`);
+  if (!pathQuizReady()) {
+    void prompt(`${pathProgress()} Finish the five voice notes or practise all three lessons to unlock the path quiz.`);
     return;
   }
   openPaper(sciencePathQuiz);
 }
 
+function pathQuizReady(): boolean {
+  return completedLessons.size === scienceLessons.length || audioNotes.planComplete;
+}
+
 function continuePath(): void {
+  if (pathQuizReady()) {
+    openPathQuiz();
+    return;
+  }
   const next = scienceLessons.findIndex((lesson) => !completedLessons.has(lesson.id));
   if (next >= 0) openLesson(next, "paths");
-  else openPathQuiz();
 }
 
 function moveLesson(offset: number): void {
@@ -245,84 +273,6 @@ function practiceFeedback(): string {
 
 function canReviewMissed(): boolean {
   return paper.id === sciencePaper.id || paper.id === sciencePathQuiz.id;
-}
-
-function lessonVideo(): HTMLVideoElement | null {
-  return app.querySelector<HTMLVideoElement>("#lesson-video");
-}
-
-function pauseLessonVideo(): void {
-  lessonVideo()?.pause();
-}
-
-function setVideoStatus(message: string): void {
-  const status = app.querySelector("#video-status");
-  if (status && status.textContent !== message) status.textContent = message;
-}
-
-async function playLessonVideo(): Promise<void> {
-  const video = lessonVideo();
-  if (!video) return;
-  void prompt("");
-  try {
-    await video.play();
-  } catch (error) {
-    if (video !== lessonVideo() || (error instanceof DOMException && error.name === "AbortError")) return;
-    const message = "Playback could not start. Use the Play button or read the transcript.";
-    setVideoStatus(message);
-    if (voiceEnabled) void prompt(message);
-  }
-}
-
-function rewindLessonVideo(): void {
-  const video = lessonVideo();
-  if (!video) return;
-  if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
-    setVideoStatus("Start the video before rewinding.");
-    void prompt("Start the video before rewinding.");
-    return;
-  }
-  const target = Math.max(0, video.currentTime - 10);
-  video.currentTime = target;
-  const message = target === 0 ? "Rewound to the beginning." : "Rewound ten seconds.";
-  setVideoStatus(message);
-  void prompt(video.paused ? message : "");
-}
-
-function readVideoTranscript(): void {
-  pauseLessonVideo();
-  const transcript = app.querySelector<HTMLElement>("#lesson-transcript");
-  if (transcript) transcript.hidden = false;
-  app.querySelector("#video-transcript")?.setAttribute("aria-expanded", "true");
-  transcript?.focus();
-  void prompt(videoTranscript, true);
-}
-
-function bindVideoControls(): void {
-  const video = lessonVideo();
-  const play = app.querySelector<HTMLButtonElement>("#video-play");
-  if (!video || !play) return;
-
-  const updatePlayback = () => {
-    play.textContent = video.paused ? "Play" : "Pause";
-    setVideoStatus(video.ended ? "Video ended." : video.paused ? "Video paused." : "Video playing.");
-  };
-  video.addEventListener("play", () => {
-    if (video !== lessonVideo()) return;
-    updatePlayback();
-    if (voiceStatus === "Reading aloud…") void prompt("");
-  });
-  video.addEventListener("pause", () => {
-    if (video === lessonVideo()) updatePlayback();
-  });
-  video.addEventListener("ended", updatePlayback);
-  video.addEventListener("error", () => setVideoStatus("The video could not load. The transcript is available."));
-  play.addEventListener("click", () => {
-    if (video.paused) void playLessonVideo();
-    else video.pause();
-  });
-  app.querySelector("#video-rewind")?.addEventListener("click", rewindLessonVideo);
-  app.querySelector("#video-transcript")?.addEventListener("click", readVideoTranscript);
 }
 
 function exitQuiz(): void {
@@ -375,21 +325,21 @@ function screenPrompt(): string {
   const lessonNames = () => lessonIndices.map((index) => `Lesson ${index + 1}. ${scienceLessons[index].title}.`).join(" ");
   switch (screen) {
     case "start":
-      return "SwaraScribe. Say learn, learning paths, study a PDF, or quiz.";
+      return "SwaraScribe home. Say learn, learning paths, lecture plan, study a PDF, quiz, or open Listen Later. Say what can I say for help, or press Escape to stop audio.";
     case "pdf":
       return pdfStudy.hint;
+    case "audio":
+      return audioNotes.announcement;
     case "learn":
       return `Learn. ${lessonNames()} Say lesson followed by its number.`;
     case "paths": {
-      const action = completedLessons.size === scienceLessons.length
+      const action = pathQuizReady()
         ? `${pathQuizAction()}. Say continue my path to open the quiz.`
         : "Say continue my path to open your next lesson.";
-      return `${pathTitle} learning path. ${pathProgress()} ${action} ${lessonNames()} You can also choose a lesson by number.`;
+      return `${pathTitle} learning path. ${audioNotes.planProgress} ${pathProgress()} ${action} Say lecture plan for the recordings, or choose a lesson by number.`;
     }
     case "lesson":
-      return `${lesson.title}. ${lesson.explanation} Say give me an example, try a question, or next lesson.${lesson.id === "evaporation" ? " Say watch video for the narrated clip." : ""}`;
-    case "video":
-      return `${videoTitle}. ${videoHelp}`;
+      return `${lesson.title}. ${lesson.explanation} Say give me an example, try a question, or next lesson. Say lecture plan to open the voice notes.`;
     case "example":
       return `Here’s an example. ${lesson.example} Say try a question or explain again.`;
     case "practice":
@@ -432,7 +382,7 @@ async function prompt(message: string, readWithoutVoice = false): Promise<void> 
   if (turn !== speechTurn) return;
 
   if (message && (voiceEnabled || readWithoutVoice)) {
-    pauseLessonVideo();
+    audioNotes.pause();
     setVoiceStatus("Reading aloud…");
     const spoken = await voice.speak(message);
     if (turn !== speechTurn) return;
@@ -467,10 +417,7 @@ async function prompt(message: string, readWithoutVoice = false): Promise<void> 
       ? result.transcript : "";
     const command = transcript ? parseCommand(transcript, screen === "tests") : undefined;
     if (screen === "pdf" && transcript && pdfStudy.tryQuestion(transcript, command)) return;
-    const video = lessonVideo();
-    if (video && !video.paused && command?.kind !== "videoPause" && command?.kind !== "videoRewind"
-      && command?.kind !== "videoPlay" && command?.kind !== "backToLesson" && command?.kind !== "videoTranscript"
-      && command?.kind !== "stop") continue;
+    if (!audioNotes.acceptsDuringPlayback(command)) continue;
     if (command) handleCommand(command);
     else void prompt(`I didn’t catch that. Please say it again. ${commandHint()}`);
     return;
@@ -478,11 +425,11 @@ async function prompt(message: string, readWithoutVoice = false): Promise<void> 
 }
 
 function commandHint(): string {
-  if (screen === "video") return videoHelp;
-  if (screen === "start") return "Say learn, learning paths, study a PDF, or quiz.";
+  if (screen === "audio") return audioNotes.hint;
+  if (screen === "start") return "Say learn, learning paths, lecture plan, study a PDF, quiz, or open Listen Later.";
   if (screen === "pdf") return pdfStudy.hint;
   if (screen === "learn" || screen === "missed") return "Say lesson followed by its number.";
-  if (screen === "paths") return "Say continue my path or choose a lesson number.";
+  if (screen === "paths") return "Say lecture plan, continue my path, or choose a lesson number.";
   if (screen === "practice") return "Say option A, B, C, or D.";
   if (screen === "lesson" || screen === "example") return "Say explain again, give me an example, or try a question.";
   if (screen === "feedback") return "Say next lesson, try again, or explain again.";
@@ -536,33 +483,8 @@ function handleLearningCommand(command: Command): boolean {
     else void prompt(commandHint());
     return true;
   }
-  if (screen === "video") {
-    switch (command.kind) {
-      case "videoPlay": void playLessonVideo(); break;
-      case "videoPause":
-        pauseLessonVideo();
-        void prompt("Video paused. Say play to resume.");
-        break;
-      case "videoRewind": rewindLessonVideo(); break;
-      case "videoTranscript": readVideoTranscript(); break;
-      case "backToLesson":
-      case "explain": showLearning("lesson"); break;
-      case "practice": showLearning("practice"); break;
-      default: void prompt(videoHelp);
-    }
-    return true;
-  }
   if (screen !== "lesson" && screen !== "example" && screen !== "practice" && screen !== "feedback") return false;
   switch (command.kind) {
-    case "video":
-    case "videoPlay":
-      if (scienceLessons[lessonIndex].id === "evaporation") {
-        showLearning("video");
-        if (command.kind === "videoPlay") void playLessonVideo();
-      } else {
-        void prompt("The narrated video is in the evaporation lesson.");
-      }
-      break;
     case "explain": showLearning("lesson"); break;
     case "example": showLearning("example"); break;
     case "practice": showLearning("practice"); break;
@@ -577,9 +499,46 @@ function handleLearningCommand(command: Command): boolean {
   return true;
 }
 
+function goBack(): void {
+  switch (screen) {
+    case "audio": audioNotes.back(); break;
+    case "submit": showReview(); break;
+    case "review": showQuestion(currentIndex); break;
+    case "question": handleCommand({ kind: "pause" }); break;
+    case "submitted": exitQuiz(); break;
+    case "lesson": showLearning(lessonSource); break;
+    case "example":
+    case "practice":
+    case "feedback": showLearning("lesson"); break;
+    case "missed": handleCommand({ kind: "results" }); break;
+    case "start": void prompt(screenPrompt()); break;
+    default: showHome();
+  }
+}
+
 function handleCommand(command: Command): void {
   if (command.kind === "stop") {
-    stopVoice("Voice commands are off. You can still use the exam controls.");
+    stopVoice("Voice commands are off. You can still use the keyboard controls.");
+    return;
+  }
+  if (command.kind === "orientation") {
+    const heading = app.querySelector("h1")?.textContent ?? "SwaraScribe";
+    const location = screen === "question" ? `Question ${currentIndex + 1} of ${questions.length}. ` : "";
+    const message = screen === "audio" ? audioNotes.announcement : `${location}${heading}. ${commandHint()}`;
+    void prompt(message);
+    return;
+  }
+  if (command.kind === "help") {
+    const extra = screen === "question" ? " Say review this, how many questions are remaining, or pause test." : "";
+    void prompt(commandHint() + extra + " You can say go back, home, or open Listen Later from any screen.");
+    return;
+  }
+  if (command.kind === "audioPlan" || command.kind === "listenLater") {
+    showAudioNotes(command.kind === "audioPlan" ? "plan" : "saved");
+    return;
+  }
+  if (command.kind === "voiceNote") {
+    openVoiceNote(command.note, command.play);
     return;
   }
   if (command.kind === "repeat") {
@@ -588,6 +547,10 @@ function handleCommand(command: Command): void {
   }
   if (command.kind === "home") {
     showHome();
+    return;
+  }
+  if (command.kind === "back") {
+    goBack();
     return;
   }
   if (command.kind === "study") {
@@ -602,13 +565,13 @@ function handleCommand(command: Command): void {
     continuePath();
     return;
   }
-  if (command.kind === "pathQuiz" && screen === "paths") {
+  if (command.kind === "pathQuiz" && (screen === "paths" || screen === "audio")) {
     openPathQuiz();
     return;
   }
   if (command.kind === "results" &&
-    (screen === "missed" || (lessonSource === "missed" && ["lesson", "example", "practice", "feedback", "video"].includes(screen)))) {
-    pauseLessonVideo();
+    (screen === "missed" || (lessonSource === "missed" && ["lesson", "example", "practice", "feedback"].includes(screen)))) {
+    audioNotes.leave();
     screen = "submitted";
     renderSubmitted();
     void prompt(screenPrompt());
@@ -622,12 +585,12 @@ function handleCommand(command: Command): void {
     pdfStudy.handle(command);
     return;
   }
-  if (handleLearningCommand(command)) return;
-  if (command.kind === "help") {
-    const extra = screen === "question" ? " You can also say review this, how many questions are remaining, or pause test." : "";
-    void prompt(commandHint() + extra);
+  if (screen === "audio") {
+    if (command.kind === "backToLesson") showLearning("lesson");
+    else audioNotes.handle(command);
     return;
   }
+  if (handleLearningCommand(command)) return;
   if (screen === "tests") {
     if (command.kind === "test") openTest(command.test - 1);
     else void prompt(commandHint());
@@ -716,7 +679,7 @@ function enableVoiceFromStart(): void {
 
 function showHome(): void {
   leavePdfStudy();
-  pauseLessonVideo();
+  audioNotes.leave();
   screen = "start";
   pendingOption = undefined;
   renderStart();
@@ -728,19 +691,24 @@ function renderStart(): void {
     <section class="welcome" aria-labelledby="welcome-title">
       <div class="brand-mark" aria-hidden="true">S</div>
       <h1 id="welcome-title">SwaraScribe</h1>
-      <p class="intro">Learn by voice with lessons, your own notes, and practice quizzes.</p>
+      <p class="intro">Listen to a lecture, study your own notes, or take a practice quiz.</p>
+      ${voiceControls()}
       <div class="voice-actions">
-        <button class="primary-button" id="open-learn">Learn</button>
+        <button class="secondary-button" id="open-learn">Learn</button>
         <button class="secondary-button" id="open-paths">Learning Paths</button>
         <button class="secondary-button" id="open-pdf">Study a PDF</button>
-        <button class="secondary-button" id="start-exam">Start test</button>
+        <button class="secondary-button" id="start-exam">Quiz</button>
+        <button class="secondary-button" id="open-listen-later">Listen Later</button>
       </div>
       <p class="hint">Allow microphone access to use voice commands. You can also use the keyboard.</p>
-      ${voiceControls()}
     </section>
   `;
-  app.querySelector<HTMLButtonElement>("#open-learn")?.focus();
+  (app.querySelector<HTMLButtonElement>("#voice-toggle:not([hidden])") ?? app.querySelector<HTMLButtonElement>("#open-learn"))?.focus();
   bindVoiceControls();
+  app.querySelector("#open-listen-later")?.addEventListener("click", () => {
+    enableVoiceFromStart();
+    showAudioNotes("saved", true);
+  });
   app.querySelector("#open-learn")?.addEventListener("click", () => {
     enableVoiceFromStart();
     showLearning("learn", true);
@@ -808,11 +776,14 @@ function renderLearning(view: LearningScreen): void {
     body = `<p>Choose a science lesson to study at your own pace.</p>${lessonList(lessonIndices, completedLessons)}`;
   } else if (view === "paths") {
     title = pathTitle;
-    const ready = completedLessons.size === scienceLessons.length;
-    const quizStatus = attempts.get(sciencePathQuiz.id)?.submittedAt ? "Path quiz complete." : "Finish the lessons, then take the path quiz.";
+    const ready = pathQuizReady();
+    const quizStatus = attempts.get(sciencePathQuiz.id)?.submittedAt ? "Path quiz complete."
+      : ready ? "Path quiz ready." : "Finish the voice notes or practise the lessons to unlock the quiz.";
     body = `<p class="eyebrow">Learning Paths</p>
+      <p>${audioNotes.planProgress}</p>
       <p role="status">${pathProgress()} ${quizStatus}</p>
-      <div class="voice-actions">${action(ready ? pathQuizAction() : "Continue my path", continuePath, true)}</div>
+      <div class="voice-actions">${action("Today’s lecture plan", () => showAudioNotes("plan"), true)}
+        ${action(ready ? pathQuizAction() : "Continue my path", continuePath)}</div>
       ${lessonList(lessonIndices, completedLessons)}`;
   } else if (view === "missed") {
     title = "Topics to revisit";
@@ -820,9 +791,6 @@ function renderLearning(view: LearningScreen): void {
     body = missed.length
       ? `<p>Revisit lessons linked to incorrect or unanswered questions.</p>${lessonList(missed, completedLessons)}`
       : "<p>You answered all the science questions correctly.</p>";
-  } else if (view === "video") {
-    title = videoTitle;
-    body = videoMarkup();
   } else {
     if (view === "lesson") body = `<p class="lesson-text">${lesson.explanation}</p>`;
     if (view === "example") body = `<h2>Example</h2><p class="lesson-text">${lesson.example}</p>`;
@@ -834,15 +802,13 @@ function renderLearning(view: LearningScreen): void {
     const controls = [
       view !== "practice" ? action(practiceLabel, () => showLearning("practice"), true) : "",
       view === "lesson" ? action("Give me an example", () => showLearning("example")) : action("Explain again", () => showLearning("lesson")),
-      view === "lesson" && lesson.id === "evaporation" ? action("Watch video", () => showLearning("video")) : "",
+      view === "lesson" ? action("Lecture plan", () => showAudioNotes("plan")) : "",
       view !== "practice" ? action(nextLabel, () => moveLesson(1)) : "",
     ].join("");
     body += `<div class="voice-actions learning-next">${controls}</div>`;
   }
 
-  const back = view === "video"
-    ? action("Back to lesson", () => showLearning("lesson"))
-    : view === "missed"
+  const back = view === "missed"
     ? action("Back to results", () => handleCommand({ kind: "results" }))
     : view === "learn" || view === "paths"
       ? action("Home", showHome)
@@ -856,7 +822,6 @@ function renderLearning(view: LearningScreen): void {
   </section>`;
   app.querySelector<HTMLElement>("#learning-title")?.focus();
   bindVoiceControls();
-  if (view === "video") bindVideoControls();
   app.querySelectorAll<HTMLButtonElement>("[data-learning-action]").forEach((button) => {
     const handler = actions.get(button.dataset.learningAction ?? "");
     if (handler) button.addEventListener("click", handler);
@@ -871,15 +836,6 @@ function renderLearning(view: LearningScreen): void {
 }
 
 function refreshQuestionTools(): void {
-  app.querySelectorAll<HTMLButtonElement>("[data-jump]").forEach((button) => {
-    const index = Number(button.dataset.jump);
-    const answered = Boolean(answers[questions[index].id]);
-    const flagged = isFlagged(index);
-    button.dataset.answered = String(answered);
-    button.setAttribute("aria-label", `Question ${index + 1}, ${answered ? "answered" : "unanswered"}${flagged ? ", marked for review" : ""}`);
-    const state = button.querySelector(".question-state");
-    if (state) state.textContent = `${answered ? "Answered" : "Unanswered"}${flagged ? " · Flagged" : ""}`;
-  });
   const flag = app.querySelector("#flag-question");
   if (flag) flag.setAttribute("aria-pressed", String(isFlagged(currentIndex)));
   const flagNote = app.querySelector("#flag-note");
@@ -907,7 +863,6 @@ function renderQuestion(): void {
         <div><strong>SwaraScribe</strong><span class="topbar-subtitle">${paper.title}</span></div>
         <span class="progress-label">Question ${currentIndex + 1} of ${questions.length}</span>
       </header>
-      <div class="exam-layout">
       <div class="question-area">
         <p class="eyebrow">Question ${currentIndex + 1}</p>
         <h1 id="question-title" tabindex="-1">${question.prompt}</h1>
@@ -920,17 +875,12 @@ function renderQuestion(): void {
           ${keys.map((key) => `<label class="option ${selected === key ? "selected" : ""}"><input type="radio" name="answer" value="${key}" ${selected === key ? "checked" : ""}><span class="option-key">${key}</span><span>${question.options[key]}</span></label>`).join("")}
         </fieldset>
       </div>
-      <aside class="exam-sidebar" aria-label="Exam overview">
-        <nav aria-label="Question navigation">
-          <h2>Questions</h2>
-          <p id="exam-counts" role="status"></p>
-          <ol class="question-list">
-            ${questions.map((_, index) => `<li><button type="button" data-jump="${index}" ${index === currentIndex ? 'aria-current="step"' : ""}><strong>${index + 1}</strong><span class="question-state"></span></button></li>`).join("")}
-          </ol>
-        </nav>
-        <button class="secondary-button" id="open-review">Review answers</button>
-        <button class="text-button" id="pause-test">Pause test</button>
-      </aside>
+      <div class="exam-tools">
+        <p id="exam-counts" role="status"></p>
+        <div class="voice-actions">
+          <button class="text-button" id="open-review">Review answers</button>
+          <button class="text-button" id="pause-test">Pause test</button>
+        </div>
       </div>
       <footer class="exam-footer">
         <button class="secondary-button" id="previous" ${currentIndex === 0 ? "disabled" : ""}>Previous</button>
@@ -945,9 +895,6 @@ function renderQuestion(): void {
   app.querySelector("#flag-question")?.addEventListener("click", () => setFlag(!isFlagged(currentIndex)));
   app.querySelector("#open-review")?.addEventListener("click", () => showReview());
   app.querySelector("#pause-test")?.addEventListener("click", () => handleCommand({ kind: "pause" }));
-  app.querySelectorAll<HTMLButtonElement>("[data-jump]").forEach((button) => {
-    button.addEventListener("click", () => showQuestion(Number(button.dataset.jump)));
-  });
   app.querySelectorAll<HTMLInputElement>('input[name="answer"]').forEach((input) => {
     input.addEventListener("change", () => {
       answers[question.id] = input.value as OptionKey;
@@ -1036,5 +983,12 @@ function downloadAnswerSheet(): void {
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (!voiceEnabled && voiceStatus !== "Reading aloud…" && !audioNotes.playing) return;
+  audioNotes.pause();
+  stopVoice("Audio stopped. Use Start voice to resume voice commands.");
+});
 
 renderStart();

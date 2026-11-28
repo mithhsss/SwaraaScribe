@@ -26,8 +26,7 @@
   margin: 10px 0 0;
 }
 
-.test-list,
-.question-list {
+.test-list {
   display: grid;
   gap: 10px;
   margin: 18px 0;
@@ -64,8 +63,7 @@
   font-weight: 700;
 }
 
-.test-choice:hover,
-.question-list button:hover {
+.test-choice:hover {
   border-color: var(--green);
   background: #f1f7f3;
 }
@@ -74,67 +72,22 @@
   width: min(100%, 1050px);
 }
 
-.exam-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 26%);
-  flex: 1;
-}
-
-.exam-sidebar {
-  padding: 28px 20px;
-  border-left: 1px solid var(--line);
-  background: #f8f8f3;
-}
-
-.exam-sidebar h2 {
-  margin: 0;
-  font-size: 19px;
-}
-
-.exam-sidebar > button {
-  width: 100%;
-  margin-block-start: 8px;
-}
-
-.question-list button {
+.exam-tools {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  width: 100%;
-  padding: 8px 10px;
-  text-align: left;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 28px 12px;
 }
 
-.question-list button[data-answered="true"],
 .flag-button[aria-pressed="true"] {
   background: #e5eee9;
-}
-
-.question-list button[aria-current="step"] {
-  border-color: var(--green);
-  box-shadow: inset 3px 0 var(--green);
 }
 
 .flag-button {
   min-height: 44px;
   margin-bottom: 18px;
-}
-
-@media (max-width: 720px) {
-  .exam-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .exam-sidebar {
-    padding: 18px;
-    border-top: 1px solid var(--line);
-    border-left: 0;
-  }
 }
 
 .learning-view .lesson-text {
@@ -159,15 +112,7 @@
   text-align: left;
 }
 
-.lesson-media video {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #163836;
-  border-radius: 14px;
-}
-
-.lesson-media #lesson-transcript {
+.audio-view details {
   margin-top: 18px;
   padding: 20px;
   border: 1px solid var(--line);
@@ -175,8 +120,19 @@
   line-height: 1.65;
 }
 
-.lesson-media #lesson-transcript h2 {
-  margin-top: 0;
+.audio-view summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.audio-view summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.audio-position {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }
 
 .pdf-study #study-reader,
