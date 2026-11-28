@@ -5,10 +5,12 @@ export type Command =
   | { kind: "jump"; question: number }
   | { kind: "test"; test: number }
   | { kind: "lesson"; lesson: number }
+  | { kind: "studyPage"; page: number }
   | { kind: "repeat" | "next" | "previous" | "review" | "submit" | "yes" | "no" | "change" | "stop"
       | "flag" | "unflag" | "flagged" | "nextFlagged" | "progress" | "tests" | "help" | "pause"
       | "home" | "learn" | "paths" | "continuePath" | "explain" | "example" | "practice" | "pathQuiz" | "missed" | "results"
-      | "video" | "videoPlay" | "videoPause" | "videoRewind" | "videoTranscript" | "backToLesson" };
+      | "video" | "videoPlay" | "videoPause" | "videoRewind" | "videoTranscript" | "backToLesson"
+      | "study" | "studySample" | "studyRead" | "studyExplain" | "studyAsk" | "studySource" | "studyNextPage" | "studyPreviousPage" };
 
 const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ...["read again", "repeat", "repeat the question", "read the question", "repeat the options"].map((text) => [text, "repeat"] as const),
@@ -44,6 +46,12 @@ const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ["rewind", "videoRewind"], ["rewind ten seconds", "videoRewind"], ["rewind 10 seconds", "videoRewind"],
   ["read transcript", "videoTranscript"], ["read the transcript", "videoTranscript"],
   ["back to lesson", "backToLesson"], ["return to lesson", "backToLesson"],
+  ["study a pdf", "study"], ["study pdf", "study"], ["open pdf study", "study"],
+  ["open sample pdf", "studySample"], ["open sample", "studySample"], ["sample pdf", "studySample"],
+  ["read page", "studyRead"], ["read this page", "studyRead"], ["read section", "studyRead"],
+  ["explain this", "studyExplain"], ["explain this page", "studyExplain"],
+  ["ask a question", "studyAsk"], ["where does it say that", "studySource"], ["show source", "studySource"],
+  ["next page", "studyNextPage"], ["previous page", "studyPreviousPage"],
 ]);
 
 const options: ReadonlyMap<string, OptionKey> = new Map([
@@ -57,6 +65,11 @@ const numbers = ["zero", "one", "two", "three", "four", "five", "six", "seven", 
 
 export function parseCommand(transcript: string, choosingTest = false): Command | undefined {
   const text = transcript.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim().replace(/\s+/g, " ");
+  const page = /^(?:(?:go|jump) to |open )?page (\d+|[a-z]+)$/.exec(text);
+  if (page) {
+    const number = /^\d+$/.test(page[1]) ? Number(page[1]) : numbers.indexOf(page[1]);
+    if (Number.isSafeInteger(number) && number > 0) return { kind: "studyPage", page: number };
+  }
   const lesson = /^(?:(?:open|start|choose) )?(?:lesson|topic) (\d+|[a-z]+)$/.exec(text);
   if (lesson) {
     const number = /^\d+$/.test(lesson[1]) ? Number(lesson[1]) : numbers.indexOf(lesson[1]);
@@ -78,6 +91,6 @@ export function parseCommand(transcript: string, choosingTest = false): Command 
   }
 
   const kind = phrases.get(text);
-  if (kind && kind !== "option" && kind !== "jump" && kind !== "test" && kind !== "lesson") return { kind };
+  if (kind && kind !== "option" && kind !== "jump" && kind !== "test" && kind !== "lesson" && kind !== "studyPage") return { kind };
   return undefined;
 }

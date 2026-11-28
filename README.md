@@ -4,7 +4,7 @@ SwaraScribe is a voice-operated learning and practice exam prototype for blind a
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22.18 or newer
 - npm
 
 ## Run locally
@@ -30,6 +30,15 @@ The lessons and feedback are bundled content. They use the same speech recogniti
 In **Learn**, open **lesson two** and say **watch video**. Say **play**, **pause**, or **rewind ten seconds** to control the narrated clip. Say **read transcript** to pause playback and hear the transcript, or **back to lesson** to continue studying. English captions are available from the player's controls.
 
 The clip, captions, and transcript ship with the app. Voice commands remain active during video playback, so headphones help keep the narration out of the microphone. While the app itself reads a prompt or transcript, it pauses video playback and speech recognition. If Chrome blocks voice-initiated playback, use the keyboard-accessible **Play** button.
+
+## Study a PDF
+
+- Open **Study a PDF**. Say **open sample PDF** to try *Water in the Air*, or use **Choose PDF** to open your own notes. Use a text-based PDF up to 10 MB and 30 pages. Scans need OCR first, and complex layouts may extract out of order.
+- Say **read page**, **next** for the next short section, or **go to page two** for a particular page. Each section is read with its page number.
+- Say **explain this** for a prepared explanation in the sample or a short key passage from an uploaded page.
+- Say **ask a question**, then ask about the document, or use the text box. The reader finds a matching passage and reads its page number. Say **where does it say that** to open the evidence. When it cannot find a match, it tells you.
+
+PDF.js runs in the browser and opens files locally. The PDF tutor uses prepared sample explanations and passage matching, with no model downloads or API keys. The document itself stays on the device, while spoken questions use the browser speech service described below.
 
 ## Take the practice exam
 
