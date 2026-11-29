@@ -36,6 +36,7 @@ let screen: Screen = "start";
 let currentIndex = 0;
 let pendingOption: OptionKey | undefined;
 let voiceEnabled = false;
+let welcomePending = voice.canListen;
 let speechTurn = 0;
 let activeListening: ReturnType<WebSpeechEngine["listen"]> | undefined;
 let voiceStatus = "";
@@ -134,6 +135,7 @@ function bindVoiceControls(): void {
     void prompt(repeatPrompt(), true);
   });
   app.querySelector("#stop-audio")?.addEventListener("click", () => {
+    welcomePending = false;
     audioNotes.pause();
     setVoiceStatus("Audio stopped.");
     void prompt("");
@@ -408,18 +410,28 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
   if (activeListening) await activeListening;
   if (turn !== speechTurn) return;
 
-  if (message && (voiceEnabled || readWithoutVoice)) {
+  const greeting = welcomePending && voiceEnabled;
+  const narration = greeting ? `Welcome to SwaraScribe. ${message || screenPrompt()} Say stop to turn voice off.` : message;
+  if (narration && (voiceEnabled || readWithoutVoice)) {
     audioNotes.pause();
     setVoiceStatus("Reading aloud…");
-    const spoken = await voice.speak(message, speechRate);
+    const spoken = await voice.speak(narration, speechRate);
     if (turn !== speechTurn) return;
     if (!spoken) {
+      if (greeting && !navigator.userActivation?.hasBeenActive) {
+        const instruction = "Press Enter or tap the page to hear the welcome.";
+        stopVoice(instruction);
+        announce(instruction);
+        focusVoiceRetry();
+        return;
+      }
       const error = "Read aloud is unavailable. Check your browser audio settings or use the keyboard controls.";
       stopVoice(error);
       announce(error, true);
       focusVoiceRetry();
       return;
     }
+    if (greeting) welcomePending = false;
   } else if (message) {
     announce(message, error);
   }
@@ -1005,15 +1017,36 @@ function downloadAnswerSheet(): void {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   if (!voiceEnabled && voiceStatus !== "Reading aloud…" && !audioNotes.playing) return;
+  welcomePending = false;
   audioNotes.pause();
   stopVoice("Audio stopped. Use Start voice to resume voice commands.");
 });
 
+function resumeWelcome(event: MouseEvent | KeyboardEvent): void {
+  if (!event.isTrusted || !welcomePending || voiceEnabled || screen !== "start") return;
+  if (event instanceof KeyboardEvent && !["Enter", " ", "Tab"].includes(event.key)) return;
+  if (event.target instanceof Element && event.target.closest("#stop-audio")) return;
+  if (event.target instanceof Element && event.target.closest("#voice-toggle")) {
+    // Enter and Space already activate the focused button. Tab can start speech
+    // on browsers that count it as activation and still move focus normally.
+    if (!(event instanceof KeyboardEvent) || event.key !== "Tab") return;
+  }
+  if (event instanceof KeyboardEvent && !navigator.userActivation?.isActive) return;
+  voiceEnabled = true;
+  syncVoiceButton();
+  const turn = speechTurn;
+  queueMicrotask(() => {
+    if (turn === speechTurn && voiceEnabled) void prompt("");
+  });
+}
+
+document.addEventListener("click", resumeWelcome, true);
+document.addEventListener("keydown", resumeWelcome, true);
 renderStart();
 if (voice.canListen) {
   voiceEnabled = true;
   syncVoiceButton();
-  void prompt(`Welcome to SwaraScribe. ${screenPrompt()} Say stop to turn voice off.`);
+  void prompt("");
 } else {
   setVoiceStatus("Voice commands need a supported browser and a secure connection. Keyboard controls are available.");
 }

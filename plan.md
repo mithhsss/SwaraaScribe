@@ -139,7 +139,7 @@ Work in small steps. For each step: implement one deliverable, run its verificat
 
 - Add one original interactive audio book with short story chapters, keyboard and voice navigation, a described figure, and a practice question with a hint per chapter.
 - Give bundled PDFs section indexes, label search results as related passages, and preserve reading position when visiting a source.
-- Greet the learner before opening the microphone, with a keyboard retry and a spoken stop command, provide a Stop audio button, and label the bundled practice quizzes accurately.
+- Greet the learner before opening the microphone, with a first-interaction retry and a spoken stop command, provide a Stop audio button, and label the bundled practice quizzes accurately.
 - Verify the book, PDF round trip, and quiz entry in the browser. Test live recognition and screen readers on learner devices during the accessibility pilot.
 - Commit as `feat: add SEEDS-inspired interactive study books`.
 
