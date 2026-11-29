@@ -29,7 +29,7 @@ SwaraScribe uses its own narration. Open **Voice settings** from any screen to s
 
 The microphone is optional. Keyboard controls, live feedback, and recorded lesson transcripts are available.
 
-SwaraScribe tries to start listening when the page opens. Allow microphone access if prompted. If your browser blocks automatic startup, activate **Start voice** with Enter or a click. Opening a section leaves your voice setting as chosen. Say **what can I say** for commands on the current screen, **where am I** for your location, or **go back**, **home**, or **open Listen Later** from anywhere. Use **Stop audio** to interrupt playback and return to listening when voice mode is active. Press **Escape** to stop playback and turn off voice mode. Keyboard controls work throughout.
+SwaraScribe tries to greet you when the page opens and starts listening after the greeting finishes. Say **stop** while it is listening to stop voice and pause any recording. Allow microphone access if prompted. If your browser blocks automatic startup, activate **Start voice** with Enter or a click. Opening a section leaves your voice setting as chosen. Say **what can I say** for commands on the current screen, **where am I** for your location, or **go back**, **home**, or **open Listen Later** from anywhere. Use **Stop audio** to interrupt playback and return to listening when voice mode is active. Press **Escape** to stop playback and turn off voice mode. Keyboard controls work throughout.
 
 ## Learning Paths
 

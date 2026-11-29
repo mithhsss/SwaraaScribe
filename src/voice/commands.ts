@@ -33,7 +33,7 @@ const phrases: ReadonlyMap<string, Command["kind"]> = new Map([
   ["submit", "submit"], ["submit exam", "submit"], ["submit the exam", "submit"],
   ["yes", "yes"], ["yes please", "yes"], ["confirm", "yes"],
   ["no", "no"], ["no thanks", "no"], ["cancel", "no"],
-  ["change answer", "change"], ["change my answer", "change"], ["stop voice", "stop"],
+  ["change answer", "change"], ["change my answer", "change"], ["stop", "stop"], ["stop voice", "stop"],
   ["home", "home"], ["go home", "home"], ["home page", "home"], ["go back", "back"],
   ["learn", "learn"], ["open learn", "learn"], ["browse lessons", "learn"],
   ["learn independently", "learn"], ["learn anything new", "learn"], ["learn anything", "learn"],

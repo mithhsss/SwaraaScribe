@@ -342,6 +342,7 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
       const error = "Read aloud is unavailable. Check your browser audio settings or use the keyboard controls.";
       stopVoice(error);
       announce(error, true);
+      focusVoiceRetry();
       return;
     }
   } else if (message) {
@@ -368,9 +369,7 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
     if (result.kind === "error") {
       stopVoice(result.message);
       audioNotes.pause();
-      if (screen === "start" && document.activeElement?.id === "welcome-title") {
-        app.querySelector<HTMLButtonElement>("#voice-toggle")?.focus();
-      }
+      focusVoiceRetry();
       const message = `${result.message} Activate Start voice to try again, or use keyboard controls.`;
       announce(message, true);
       void voice.speak(message, speechRate);
@@ -381,10 +380,16 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
     const command = transcript ? parseCommand(transcript, screen === "tests") : undefined;
     if (!command && transcript && tryNamedDestination(transcript)) return;
     if (screen === "pdf" && transcript && pdfStudy.tryQuestion(transcript, command)) return;
-    if (!audioNotes.acceptsDuringPlayback(command)) continue;
+    if (command?.kind !== "stop" && !audioNotes.acceptsDuringPlayback(command)) continue;
     if (command) handleCommand(command);
     else void prompt(`I didn’t catch that. Please say it again. ${commandHint()}`);
     return;
+  }
+}
+
+function focusVoiceRetry(): void {
+  if (screen === "start" && document.activeElement?.id === "welcome-title") {
+    app.querySelector<HTMLButtonElement>("#voice-toggle")?.focus();
   }
 }
 
@@ -478,7 +483,10 @@ function goBack(): void {
 
 function handleCommand(command: Command): void {
   if (command.kind === "stop") {
-    stopVoice("Voice commands are off. You can still use the keyboard controls.");
+    audioNotes.pause();
+    const message = "Voice stopped. Use Start voice to turn it back on.";
+    stopVoice(message);
+    void voice.speak(message, speechRate);
     return;
   }
   if (command.kind === "orientation") {
@@ -882,8 +890,7 @@ renderStart();
 if (voice.canListen) {
   voiceEnabled = true;
   syncVoiceButton();
-  // Start listening before narration, which may require a user gesture.
-  void prompt("");
+  void prompt(`Welcome to SwaraScribe. ${screenPrompt()} Say stop to turn voice off.`);
 } else {
   setVoiceStatus("Voice commands need a supported browser and a secure connection. Keyboard controls are available.");
 }
