@@ -25,9 +25,9 @@ Open the local URL printed by Vite in Chrome and wait for **Listening for your c
 
 ## Start with voice
 
-On your first visit, choose **SwaraScribe voice** or **My screen reader** under **Choose how SwaraScribe speaks**, then select **Save voice settings**. Open **Voice settings** from any screen to change your choice or set synthesized speech from **0.75× to 2×**. Both preferences are saved in this browser.
+SwaraScribe uses its own narration. Open **Voice settings** from any screen to set its speech rate from **0.75× to 2×**. The rate is saved in this browser.
 
-In **My screen reader** mode, the app sends prompts and feedback to polite live announcements and reports errors through alerts. The microphone remains optional. Recorded lessons play when requested and have a transcript. Your screen reader controls its own speaking rate.
+The microphone is optional. Keyboard controls, live feedback, and recorded lesson transcripts are available.
 
 Activate **Start voice** with Enter or a click and allow microphone access. Opening a section leaves your voice setting as chosen. Say **what can I say** for commands on the current screen, **where am I** for your location, or **go back**, **home**, or **open Listen Later** from anywhere. Use **Stop audio** to interrupt playback and return to listening when voice mode is active. Press **Escape** to stop playback and turn off voice mode. Keyboard controls work throughout.
 
@@ -76,7 +76,7 @@ SwaraScribe uses the browser's Web Speech API. Speech recognition transcribes En
 
 ## Verify
 
-To check coexistence with the keyboard, choose **My screen reader**, save, and open a quiz. Tab to an answer and select it. Check that the screen reader receives the question and saved-answer feedback. Reload to verify the mode and rate persisted. With the screen reader still selected, activate **Start voice**, then say **quizzes**, **attend quiz one**, **option A**, and **yes**. The app should accept the commands and send confirmations to the live region. Switch to **SwaraScribe voice** at **1.5×** and use **Read again** to check the synthesized output.
+Open **Voice settings**, choose **1.5×**, and save. Reload to verify the rate persists. Open a quiz and use **Read again** to hear SwaraScribe narrate at the saved rate.
 
 `npm run build` type-checks and bundles the app. On Node.js 22.18 or newer, run `node --test tests/*.test.mjs`. For a microphone check, start evaporation, finish a recording, and answer both practice questions. Open a practice quiz and submit it. Then open *Where Did the Puddle Go?* by title, jump to a chapter, try a question, and return to the book. Open *Water in the Air*, ask about droplets on a cold glass, visit the source, and return to your previous section.
 

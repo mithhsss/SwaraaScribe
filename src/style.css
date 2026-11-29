@@ -26,16 +26,6 @@
   font-weight: 700;
 }
 
-#voice-settings fieldset {
-  margin-block: 0.5rem;
-  border: 1px solid var(--line);
-}
-
-#voice-settings fieldset label {
-  display: block;
-  padding-block: 0.25rem;
-}
-
 #voice-settings :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;

@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadVoicePreferences, saveVoicePreferences } from "../src/voice/preferences.ts";
+import { loadSpeechRate, saveSpeechRate } from "../src/voice/preferences.ts";
 
-test("voice output and rate survive reload without touching other saved data", () => {
+test("speech rate survives reload and preserves rates saved with the old voice picker", () => {
   const values = new Map([["exam", "saved"]]);
   const storage = { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) };
-  assert.equal(loadVoicePreferences(storage), undefined);
-  assert.equal(saveVoicePreferences(storage, { mode: "reader", rate: 2 }), true);
-  assert.deepEqual(loadVoicePreferences(storage), { mode: "reader", rate: 2 });
+  assert.equal(loadSpeechRate(storage), 1);
+  assert.equal(loadSpeechRate({ getItem: () => '{"mode":"reader","rate":1.5}' }), 1.5);
+  assert.equal(saveSpeechRate(storage, 2), true);
+  assert.equal(loadSpeechRate(storage), 2);
   assert.equal(values.get("exam"), "saved");
 });
 
 test("invalid values and blocked storage have safe defaults", () => {
-  assert.equal(loadVoicePreferences({ getItem: () => "{" }), undefined);
-  assert.deepEqual(loadVoicePreferences({ getItem: () => '{"mode":"voice","rate":20}' }), { mode: "voice", rate: 1 });
-  assert.equal(saveVoicePreferences({ setItem() { throw new Error("blocked"); } }, { mode: "reader", rate: 0.75 }), false);
+  assert.equal(loadSpeechRate({ getItem: () => "{" }), 1);
+  assert.equal(loadSpeechRate({ getItem: () => '{"rate":20}' }), 1);
+  assert.equal(saveSpeechRate({ setItem() { throw new Error("blocked"); } }, 0.75), false);
 });

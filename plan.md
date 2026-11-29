@@ -145,7 +145,7 @@ Work in small steps. For each step: implement one deliverable, run its verificat
 
 ## Current milestone sequence
 
-1. **Screen reader coexistence** — first-run output choice, persisted speech rate, polite announcements and error alerts, optional microphone, and keyboard focus on screen changes. Commit as `feat: add screen reader mode and speech rate control`. Run the production build and test suite, then stop at this milestone.
+1. **Screen reader coexistence** — SwaraScribe narration, persisted speech rate, live feedback, an optional microphone, and keyboard focus on screen changes. The follow-up removed the output picker. Commit as `feat: add screen reader mode and speech rate control`. Run the production build and test suite, then stop at this milestone.
 2. **Voice interaction quality** — push-to-talk, optional earcons, and recognition recovery.
 3. **Learn Independently** — a source-grounded tutor through a server-side model proxy.
 4. **PDF upload** — structured reading and figure access.

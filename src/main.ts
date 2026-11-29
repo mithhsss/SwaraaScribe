@@ -7,8 +7,7 @@ import { PdfStudy } from "./study/study";
 import { parseCommand } from "./voice/commands";
 import type { Command, OptionKey } from "./voice/commands";
 import { WebSpeechEngine } from "./voice/webSpeech";
-import { loadVoicePreferences, saveVoicePreferences, speechRates } from "./voice/preferences";
-import type { VoicePreferences } from "./voice/preferences";
+import { loadSpeechRate, saveSpeechRate, speechRates } from "./voice/preferences";
 
 const appElement = document.querySelector<HTMLElement>("#app");
 
@@ -19,7 +18,7 @@ if (!appElement) {
 const app: HTMLElement = appElement;
 
 const voice = new WebSpeechEngine();
-let preferences = loadVoicePreferences(localStorage);
+let speechRate = loadSpeechRate(localStorage);
 const announcementTimers = new Map<string, number>();
 let paper = papers[0];
 let questions = paper.questions;
@@ -87,16 +86,11 @@ function syncVoiceButton(): void {
 function voiceControls(): string {
   return `
     <div class="voice-controls">
-      <details id="voice-settings" ${preferences ? "" : "open"}>
-        <summary>${preferences ? "Voice settings" : "Choose how SwaraScribe speaks"}</summary>
+      <details id="voice-settings">
+        <summary>Voice settings</summary>
         <form id="voice-preferences">
-          <fieldset>
-            <legend>Prompt output</legend>
-            <label><input type="radio" name="output" value="voice" required ${preferences?.mode === "voice" ? "checked" : ""}> SwaraScribe voice</label>
-            <label><input type="radio" name="output" value="reader" required ${preferences?.mode === "reader" ? "checked" : ""}> My screen reader</label>
-          </fieldset>
           <label for="speech-rate">SwaraScribe speech rate</label>
-          <select id="speech-rate" name="rate">${speechRates.map((rate) => `<option value="${rate}" ${rate === (preferences?.rate ?? 1) ? "selected" : ""}>${rate}×</option>`).join("")}</select>
+          <select id="speech-rate" name="rate">${speechRates.map((rate) => `<option value="${rate}" ${rate === speechRate ? "selected" : ""}>${rate}×</option>`).join("")}</select>
           <button class="text-button" type="submit">Save voice settings</button>
         </form>
       </details>
@@ -119,14 +113,11 @@ function bindVoiceControls(): void {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
     const values = new FormData(form);
-    const mode = values.get("output");
     const rate = speechRates.find((item) => item === Number(values.get("rate")));
-    if ((mode !== "voice" && mode !== "reader") || rate === undefined) return;
-    preferences = { mode, rate } satisfies VoicePreferences;
-    const saved = saveVoicePreferences(localStorage, preferences);
-    const message = `${mode === "reader" ? "My screen reader" : "SwaraScribe voice"} selected. SwaraScribe speech rate ${rate} times. ${saved ? "Settings saved." : "Settings apply for this visit."}`;
-    const summary = app.querySelector("details#voice-settings summary");
-    if (summary) summary.textContent = "Voice settings";
+    if (rate === undefined) return;
+    speechRate = rate;
+    const saved = saveSpeechRate(localStorage, rate);
+    const message = `SwaraScribe speech rate ${rate} times. ${saved ? "Settings saved." : "Settings apply for this visit."}`;
     void prompt(message, true);
   });
   app.querySelector("#read-again")?.addEventListener("click", () => {
@@ -342,12 +333,10 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
   if (activeListening) await activeListening;
   if (turn !== speechTurn) return;
 
-  if (message && preferences?.mode === "reader") {
-    announce(message, error);
-  } else if (message && (voiceEnabled || readWithoutVoice)) {
+  if (message && (voiceEnabled || readWithoutVoice)) {
     audioNotes.pause();
     setVoiceStatus("Reading aloud…");
-    const spoken = await voice.speak(message, preferences?.rate ?? 1);
+    const spoken = await voice.speak(message, speechRate);
     if (turn !== speechTurn) return;
     if (!spoken) {
       const error = "Read aloud is unavailable. Check your browser audio settings or use the keyboard controls.";
@@ -380,8 +369,7 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
       stopVoice(result.message);
       audioNotes.pause();
       const message = `${result.message} Use the Start voice button to try again, or use keyboard controls.`;
-      if (preferences?.mode === "reader") announce(message, true);
-      else void voice.speak(message, preferences?.rate ?? 1).then((spoken) => { if (!spoken) announce(message, true); });
+      void voice.speak(message, speechRate).then((spoken) => { if (!spoken) announce(message, true); });
       return;
     }
     const transcript = result.kind === "heard" && (result.confidence === 0 || result.confidence >= 0.45)
