@@ -419,7 +419,7 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
     if (turn !== speechTurn) return;
     if (!spoken) {
       if (greeting && !navigator.userActivation?.hasBeenActive) {
-        const instruction = "Your browser paused the welcome audio. Press Enter or tap the page to hear it and start voice commands.";
+        const instruction = "The welcome audio couldn’t start automatically. Press Enter or tap to begin.";
         stopVoice(instruction);
         announce(instruction);
         focusVoiceRetry();
@@ -812,7 +812,7 @@ function renderStart(): void {
         <button class="secondary-button" id="open-learn">Learn Independently</button>
         <button class="secondary-button" id="open-listen-later">Listen Later</button>
       </nav>
-      <p class="hint">Voice starts automatically when supported. Allow microphone access if asked. If voice is off, use Start voice or navigate with the keyboard.</p>
+      <p class="hint">Allow microphone access if your browser asks. You can also navigate with the keyboard.</p>
     </section>
   `;
   app.querySelector<HTMLElement>("#welcome-title")?.focus();
