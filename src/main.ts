@@ -39,8 +39,8 @@ let voiceEnabled = false;
 let speechTurn = 0;
 let activeListening: ReturnType<WebSpeechEngine["listen"]> | undefined;
 let voiceStatus = "";
-const grokAvailable = brainConfigured();
-const tutorSetup = "Add XAI_API_KEY in the server’s .env file and start or restart the API server to use Learn Independently.";
+const groqAvailable = brainConfigured();
+const tutorSetup = "Add GROQ_API_KEY in the server’s .env file and start or restart the API server to use Learn Independently.";
 let tutorStatus = "";
 let tutorHistory: LessonTurn[] = [];
 let pendingBrain: AbortController | undefined;
@@ -253,7 +253,7 @@ function showIndependent(readWithoutVoice = false): void {
   audioNotes.leave();
   screen = "independent";
   pendingOption = undefined;
-  tutorStatus = "Checking whether the Grok tutor is available.";
+  tutorStatus = "Checking whether the Groq tutor is available.";
   app.innerHTML = `<section class="welcome" aria-labelledby="independent-title">
     <h1 id="independent-title" tabindex="-1">Learn Independently</h1>
     <p class="intro" id="tutor-status" role="status">${tutorStatus}</p>
@@ -279,7 +279,7 @@ function showIndependent(readWithoutVoice = false): void {
     const input = app.querySelector<HTMLInputElement>("#tutor-input");
     if (input) void tutorTurn(input.value);
   });
-  void grokAvailable.then((available) => {
+  void groqAvailable.then((available) => {
     if (!status?.isConnected || !form) return;
     tutorStatus = available ? "Tell me what you want to learn, or continue your lesson." : tutorSetup;
     status.textContent = tutorStatus;
@@ -293,7 +293,7 @@ function showIndependent(readWithoutVoice = false): void {
 
 async function tutorTurn(message: string): Promise<void> {
   if (!message.trim()) { void prompt("Tell me what topic you want to learn."); return; }
-  if (!await grokAvailable) {
+  if (!await groqAvailable) {
     if (screen === "independent") void prompt(tutorSetup);
     return;
   }
@@ -469,7 +469,7 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
 }
 
 async function interpretCommand(transcript: string, turn: number): Promise<void> {
-  const available = await grokAvailable;
+  const available = await groqAvailable;
   if (turn !== speechTurn) return;
   if (available) {
     const phrases = [

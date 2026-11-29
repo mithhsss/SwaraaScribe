@@ -35,9 +35,9 @@ export async function askTutor(message: string, history: readonly LessonTurn[], 
   const data = await response.json();
   if (response.ok && typeof data.reply === "string" && data.reply.trim()) return data.reply.trim();
   const messages: Record<string, string> = {
-    key_missing: "Add XAI_API_KEY to the server’s .env file and restart the server to use Learn Independently.",
-    key_rejected: "Grok rejected the API key. Check the server configuration and try again.",
-    quota_unavailable: "The Grok API limit or credit balance has been reached. Try again later.",
+    key_missing: "Add GROQ_API_KEY to the server’s .env file and restart the server to use Learn Independently.",
+    key_rejected: "Groq rejected the API key. Check the server configuration and try again.",
+    quota_unavailable: "The Groq API limit or credit balance has been reached. Try again later.",
   };
   throw new Error(messages[data.detail] ?? "The tutor is temporarily unavailable. Try again.");
 }
