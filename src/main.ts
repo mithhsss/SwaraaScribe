@@ -368,8 +368,12 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
     if (result.kind === "error") {
       stopVoice(result.message);
       audioNotes.pause();
-      const message = `${result.message} Use the Start voice button to try again, or use keyboard controls.`;
-      void voice.speak(message, speechRate).then((spoken) => { if (!spoken) announce(message, true); });
+      if (screen === "start" && document.activeElement?.id === "welcome-title") {
+        app.querySelector<HTMLButtonElement>("#voice-toggle")?.focus();
+      }
+      const message = `${result.message} Activate Start voice to try again, or use keyboard controls.`;
+      announce(message, true);
+      void voice.speak(message, speechRate);
       return;
     }
     const transcript = result.kind === "heard" && (result.confidence === 0 || result.confidence >= 0.45)
@@ -664,7 +668,7 @@ function renderStart(): void {
         <button class="secondary-button" id="open-learn">Learn Independently</button>
         <button class="secondary-button" id="open-listen-later">Listen Later</button>
       </nav>
-      <p class="hint">Allow microphone access to use voice commands. You can also use the keyboard.</p>
+      <p class="hint">Voice starts automatically when supported. Allow microphone access if asked. If voice is off, use Start voice or navigate with the keyboard.</p>
     </section>
   `;
   app.querySelector<HTMLElement>("#welcome-title")?.focus();
@@ -875,3 +879,11 @@ document.addEventListener("keydown", (event) => {
 });
 
 renderStart();
+if (voice.canListen) {
+  voiceEnabled = true;
+  syncVoiceButton();
+  // Start listening before narration, which may require a user gesture.
+  void prompt("");
+} else {
+  setVoiceStatus("Voice commands need a supported browser and a secure connection. Keyboard controls are available.");
+}
