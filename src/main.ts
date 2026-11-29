@@ -802,6 +802,7 @@ function renderStart(): void {
     <section class="welcome" aria-labelledby="welcome-title">
       <div class="brand-mark" aria-hidden="true">S</div>
       <h1 id="welcome-title" tabindex="-1">SwaraScribe</h1>
+      <p id="app-mode" role="status">Checking app mode…</p>
       <p class="intro">Follow an audio lesson, explore the study library, or take a practice quiz.</p>
       ${voiceControls()}
       <nav class="voice-actions" aria-label="Learning sections">
@@ -815,6 +816,13 @@ function renderStart(): void {
     </section>
   `;
   app.querySelector<HTMLElement>("#welcome-title")?.focus();
+  const mode = app.querySelector("#app-mode");
+  void groqAvailable.then((configured) => {
+    if (!mode?.isConnected) return;
+    mode.textContent = configured
+      ? "Groq configured. Standard controls remain available if Groq is unavailable."
+      : "Default mode · No Groq API key available. Voice commands, lessons, quizzes, and the Study Library still work.";
+  });
   bindVoiceControls();
   app.querySelector("#open-listen-later")?.addEventListener("click", () => {
     showAudioNotes("saved");

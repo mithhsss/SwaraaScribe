@@ -104,7 +104,8 @@ swarascribe/
 
 ### Step 6 — Packaging and final documentation
 
-- Dockerfile and `docker-compose.yml`.
+- Package the Vite build and FastAPI in one image with `Dockerfile` and `docker-compose.yml`.
+- Show the active mode on the home screen. Use the same image in both modes, with the optional Groq key injected at runtime.
 - Document microphone permissions (requires `localhost` or HTTPS) and first-run model download behavior.
 - Demo script and pitch-deck source notes.
 - **Verify:** fresh clone → `docker compose up --build` → full demo works without secrets.

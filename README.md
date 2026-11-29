@@ -16,6 +16,18 @@ SwaraScribe is a voice-operated learning and practice exam prototype for blind a
 
 ## Run locally
 
+With Docker running, use one command from the repository root.
+
+```sh
+docker compose up --build
+```
+
+Open **http://localhost:8080**. A fresh clone starts in **Default mode** without setup or a key. The home screen shows the active mode. Keyboard navigation, standard voice commands, audio lessons, quizzes, and the Study Library work in either mode. Learn Independently shows setup instructions when the key is missing.
+
+To enable Groq locally, set `GROQ_API_KEY` in your own ignored `.env` and run the same command. Compose passes the key to the server container at runtime. The Docker image and public repository do not contain the key. An optional `SWARASCRIBE_PORT` changes the host port if 8080 is in use.
+
+### Development without Docker
+
 ```sh
 npm install
 npm run dev
@@ -79,7 +91,7 @@ Without the optional API, the section shows how to enable it. Learning Paths, Qu
 3. Run `npm run dev` in another terminal. Vite proxies `/api/brain` to the Python server. Reload the app after a configuration change.
 4. Try **Could you take me to the study library?** and **I’d like to choose option B** in a quiz. Existing commands run locally and answer confirmation still applies. If Groq is unavailable, say **study library** or **option B** to use the existing command parser.
 
-The server sends unmatched transcripts and tutor turns to Groq. Requests use structured JSON, and the server validates the response with Pydantic. Model access can incur Groq charges. A hosted Groq deployment requires a Python service behind the same-origin `/api/brain` route and a server-side secret. The static Cloudflare upload serves the key-free app.
+The server sends unmatched transcripts and tutor turns to Groq. Requests use structured JSON, and the server validates the response with Pydantic. Model access can incur Groq charges. The production image serves the built frontend and `/api/brain` from the same origin. A container host can supply `GROQ_API_KEY` as a server-side secret and set `PORT`. The static Cloudflare upload serves the key-free app.
 
 ## Speech and privacy
 

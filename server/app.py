@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -135,3 +136,8 @@ async def lesson(request: LessonRequest):
         return LessonReply.model_validate_json(raw)
     except ValidationError:
         raise HTTPException(503, "provider_unavailable") from None
+
+
+frontend = Path(__file__).resolve().parents[1] / "dist"
+if (frontend / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")
