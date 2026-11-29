@@ -419,7 +419,7 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
     if (turn !== speechTurn) return;
     if (!spoken) {
       if (greeting && !navigator.userActivation?.hasBeenActive) {
-        const instruction = "Press Enter or tap the page to hear the welcome.";
+        const instruction = "Your browser paused the welcome audio. Press Enter or tap the page to hear it and start voice commands.";
         stopVoice(instruction);
         announce(instruction);
         focusVoiceRetry();
