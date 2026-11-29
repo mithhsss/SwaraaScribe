@@ -147,5 +147,5 @@ Work in small steps. For each step: implement one deliverable, run its verificat
 
 1. **Screen reader coexistence** — SwaraScribe narration, persisted speech rate, live feedback, an optional microphone, and keyboard focus on screen changes. The follow-up removed the output picker. Commit as `feat: add screen reader mode and speech rate control`. Run the production build and test suite, then stop at this milestone.
 2. **Voice interaction quality** — push-to-talk, optional earcons, and recognition recovery.
-3. **Learn Independently** — a source-grounded tutor through a server-side model proxy.
+3. **Optional Grok integration** — a FastAPI proxy with Pydantic validation, allowlisted natural-language commands, and a basic voice tutor. Verify the key-free workflow and mocked provider responses before testing with an xAI key. Hosting and library-grounded tutoring are follow-up work. Commit as `feat: add optional Grok voice intent and tutor`.
 4. **PDF upload** — structured reading and figure access.

@@ -8,6 +8,11 @@ import { parseCommand } from "./voice/commands";
 import type { Command, OptionKey } from "./voice/commands";
 import { WebSpeechEngine } from "./voice/webSpeech";
 import { loadSpeechRate, saveSpeechRate, speechRates } from "./voice/preferences";
+import { askTutor, brainConfigured, chooseIntent } from "./voice/brain";
+import type { LessonTurn } from "./voice/brain";
+import library from "./study/library.json";
+import { storyBook } from "./study/storyBook";
+import voiceNotes from "./learning/voice-notes.json";
 
 const appElement = document.querySelector<HTMLElement>("#app");
 
@@ -34,6 +39,11 @@ let voiceEnabled = false;
 let speechTurn = 0;
 let activeListening: ReturnType<WebSpeechEngine["listen"]> | undefined;
 let voiceStatus = "";
+const grokAvailable = brainConfigured();
+const tutorSetup = "Add XAI_API_KEY in the server’s .env file and start or restart the API server to use Learn Independently.";
+let tutorStatus = "";
+let tutorHistory: LessonTurn[] = [];
+let pendingBrain: AbortController | undefined;
 const pdfStudy = new PdfStudy({ root: app, voiceControls, bindVoiceControls, speak: prompt, home: showHome });
 const audioNotes = new AudioNotes({
   root: app, voiceControls, bindVoiceControls, speak: prompt, home: showHome,
@@ -140,6 +150,7 @@ function bindVoiceControls(): void {
 
 function stopVoice(message: string): void {
   voiceEnabled = false;
+  pendingBrain?.abort();
   speechTurn += 1;
   voice.stopListening();
   voice.stopSpeaking();
@@ -242,16 +253,78 @@ function showIndependent(readWithoutVoice = false): void {
   audioNotes.leave();
   screen = "independent";
   pendingOption = undefined;
+  tutorStatus = "Checking whether the Grok tutor is available.";
   app.innerHTML = `<section class="welcome" aria-labelledby="independent-title">
     <h1 id="independent-title" tabindex="-1">Learn Independently</h1>
-    <p class="intro">Independent learning is coming soon.</p>
+    <p class="intro" id="tutor-status" role="status">${tutorStatus}</p>
     ${voiceControls()}
+    <form id="tutor-form" hidden>
+      <label for="tutor-input">What would you like to learn?</label>
+      <div class="voice-actions">
+        <input id="tutor-input" required maxlength="500">
+        <button class="primary-button" type="submit">Ask tutor</button>
+      </div>
+    </form>
+    <p id="tutor-reply"></p>
     <button type="button" class="secondary-button" id="independent-home">Home</button>
   </section>`;
+  const form = app.querySelector<HTMLFormElement>("#tutor-form");
+  const status = app.querySelector("#tutor-status");
   app.querySelector<HTMLElement>("#independent-title")?.focus();
   bindVoiceControls();
   app.querySelector("#independent-home")?.addEventListener("click", showHome);
   void prompt(screenPrompt(), readWithoutVoice);
+  form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = app.querySelector<HTMLInputElement>("#tutor-input");
+    if (input) void tutorTurn(input.value);
+  });
+  void grokAvailable.then((available) => {
+    if (!status?.isConnected || !form) return;
+    tutorStatus = available ? "Tell me what you want to learn, or continue your lesson." : tutorSetup;
+    status.textContent = tutorStatus;
+    form.hidden = !available;
+    const latest = tutorHistory.at(-1);
+    const reply = app.querySelector("#tutor-reply");
+    if (reply && latest?.role === "assistant") reply.textContent = latest.content;
+    void prompt(tutorStatus, readWithoutVoice);
+  });
+}
+
+async function tutorTurn(message: string): Promise<void> {
+  if (!message.trim()) { void prompt("Tell me what topic you want to learn."); return; }
+  if (!await grokAvailable) {
+    if (screen === "independent") void prompt(tutorSetup);
+    return;
+  }
+  if (screen !== "independent") return;
+  pendingBrain?.abort();
+  voice.stopListening();
+  voice.stopSpeaking();
+  const controller = new AbortController();
+  pendingBrain = controller;
+  const turn = ++speechTurn;
+  const userTurn: LessonTurn = { role: "user", content: message.trim().slice(0, 500) };
+  setVoiceStatus("Waiting for the tutor…");
+  try {
+    const reply = await askTutor(userTurn.content, tutorHistory, controller.signal);
+    if (speechTurn !== turn) return;
+    tutorHistory = [...tutorHistory, userTurn, { role: "assistant", content: reply } as const].slice(-8);
+    const output = app.querySelector("#tutor-reply");
+    if (output) output.textContent = reply;
+    const input = app.querySelector<HTMLInputElement>("#tutor-input");
+    if (input?.value.trim() === message.trim()) input.value = "";
+    setVoiceStatus("");
+    void prompt(reply, true);
+  } catch (error) {
+    if (speechTurn !== turn) return;
+    const message = error instanceof Error && error.name === "Error"
+      ? error.message : "The tutor is temporarily unavailable. Try again.";
+    setVoiceStatus(message);
+    void prompt(message, true, true);
+  } finally {
+    if (pendingBrain === controller) pendingBrain = undefined;
+  }
 }
 
 function setFlag(flagged: boolean): void {
@@ -299,7 +372,7 @@ function screenPrompt(): string {
     case "start":
       return "SwaraScribe home. Choose Learning Paths, Quizzes, Study Library, Learn Independently, or Listen Later. Say what can I say for help.";
     case "independent":
-      return "Learn Independently. This section is coming soon. Say home or go back.";
+      return `Learn Independently. ${tutorStatus} Say home or go back.`;
     case "pdf":
       return pdfStudy.orientation;
     case "audio":
@@ -319,6 +392,7 @@ function screenPrompt(): string {
 }
 
 function repeatPrompt(): string {
+  if (screen === "independent" && tutorHistory.length) return tutorHistory.at(-1)!.content;
   if (screen === "pdf") return pdfStudy.repeatMessage;
   if (screen === "question" && pendingOption) return `${questionPrompt(false)} ${optionPrompt(pendingOption)}`;
   return screenPrompt();
@@ -326,6 +400,7 @@ function repeatPrompt(): string {
 
 async function prompt(message: string, readWithoutVoice = false, error = false): Promise<void> {
   const turn = ++speechTurn;
+  pendingBrain?.abort();
   for (const timer of announcementTimers.values()) window.clearTimeout(timer);
   announcementTimers.clear();
   voice.stopListening();
@@ -378,13 +453,61 @@ async function prompt(message: string, readWithoutVoice = false, error = false):
     const transcript = result.kind === "heard" && (result.confidence === 0 || result.confidence >= 0.45)
       ? result.transcript : "";
     const command = transcript ? parseCommand(transcript, screen === "tests") : undefined;
+    if (screen === "independent" && transcript && (!command || command.kind === "continuePath" || command.kind === "paths"
+      && /^evaporation$/i.test(transcript.trim()))) {
+      void tutorTurn(transcript);
+      return;
+    }
     if (!command && transcript && tryNamedDestination(transcript)) return;
     if (screen === "pdf" && transcript && pdfStudy.tryQuestion(transcript, command)) return;
     if (command?.kind !== "stop" && !audioNotes.acceptsDuringPlayback(command)) continue;
     if (command) handleCommand(command);
+    else if (transcript) await interpretCommand(transcript, turn);
     else void prompt(`I didn’t catch that. Please say it again. ${commandHint()}`);
     return;
   }
+}
+
+async function interpretCommand(transcript: string, turn: number): Promise<void> {
+  const available = await grokAvailable;
+  if (turn !== speechTurn) return;
+  if (available) {
+    const phrases = [
+      "go home", "go back", "what can I say", "where am I", "stop voice", "read again",
+      "open Study Library", "open Learning Paths", "open Learn Independently", "open Listen Later",
+      "open Quizzes",
+      ...papers.map(({ title }) => `attend ${title}`),
+      ...[...library, storyBook].map(({ title }) => `open ${title}`),
+      ...voiceNotes.map(({ title }) => `open ${title}`),
+    ];
+    const candidates = phrases.map((phrase) => ({ label: phrase, phrase }));
+    if (screen === "question") {
+      for (const [option, text] of Object.entries(questions[currentIndex].options)) {
+        candidates.push({ label: `Select option ${option}: ${text}`, phrase: `option ${option}` });
+      }
+      for (const phrase of ["next question", "previous question", "mark for review", "review answers", "pause test"]) {
+        candidates.push({ label: phrase, phrase });
+      }
+    }
+    if (screen === "pdf" || screen === "audio") {
+      const actions = screen === "pdf" ? ["read section", "next section", "contents", "return to reading"]
+        : ["play", "pause audio", "rewind ten seconds", "next topic", "save for later"];
+      for (const phrase of actions) candidates.push({ label: phrase, phrase });
+    }
+    const controller = new AbortController();
+    pendingBrain = controller;
+    setVoiceStatus("Interpreting your command…");
+    const choice = await chooseIntent(transcript, candidates.map(({ label }) => label), controller.signal);
+    if (pendingBrain === controller) pendingBrain = undefined;
+    if (turn !== speechTurn) return;
+    const candidate = candidates[choice - 1];
+    if (candidate) {
+      const action = parseCommand(candidate.phrase, screen === "tests");
+      if (action) { handleCommand(action); return; }
+      if (tryNamedDestination(candidate.phrase)) return;
+    }
+  }
+  void prompt(`I didn’t catch that. Please say it again. ${commandHint()}`);
 }
 
 function focusVoiceRetry(): void {
@@ -422,7 +545,7 @@ function tryNamedDestination(transcript: string): boolean {
 function commandHint(): string {
   if (screen === "audio") return audioNotes.hint;
   if (screen === "start") return screenPrompt();
-  if (screen === "independent") return "Say home or go back.";
+  if (screen === "independent") return "Say what you want to learn, read again, or go back.";
   if (screen === "pdf") return pdfStudy.hint;
   if (screen === "tests") return "Say attend quiz followed by its number, or say a quiz title.";
   if (screen === "submitted") return "Say review my results or practice quizzes.";

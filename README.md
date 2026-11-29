@@ -7,7 +7,7 @@ SwaraScribe is a voice-operated learning and practice exam prototype for blind a
 | Learning Paths | Five recorded evaporation lessons with two practice questions per lesson, saved progress, and Listen Later |
 | Quizzes | Separate Science, Maths, and English practice quizzes with answer confirmation, flagged questions, saved attempts, and scored review |
 | Study Library | One original interactive audio book and four bundled PDFs, organized by subject |
-| Learn Independently | Coming-soon screen for a future AI tutor |
+| Learn Independently | Optional Grok tutor with spoken and typed turns |
 
 ## Requirements
 
@@ -68,13 +68,26 @@ Visiting a search result does not replace your reading position. Say **show sour
 
 ## Learn Independently
 
-This section announces that it is coming soon. The current lessons and book practice use authored content, and the library uses keyword search.
+With the API configured, open **Learn Independently** and say **I want to learn fractions**, or type a topic and select **Ask tutor**. The tutor asks what you know and teaches through short explanations and check questions. Say **read again** to repeat its latest reply. The conversation stays in memory for the current visit.
+
+Without the optional API, the section shows how to enable it. Learning Paths, Quizzes, and the Study Library run without a key.
+
+## Optional Grok API
+
+1. In the project root, add an xAI API key to `XAI_API_KEY` in the ignored `.env` file. Optionally set `XAI_MODEL` for another model that supports structured outputs. The default is `grok-4.3`.
+2. With Python 3.12, run `python -m pip install -r server/requirements.txt`, then `python -m uvicorn server.app:app --host 127.0.0.1 --port 8000`. Restart the API after changing `.env`.
+3. Run `npm run dev` in another terminal. Vite proxies `/api/brain` to the Python server. Reload the app after a configuration change.
+4. Try **Could you take me to the study library?** and **I’d like to choose option B** in a quiz. Existing commands run locally and answer confirmation still applies. If Grok is unavailable, say **study library** or **option B** to use the existing command parser.
+
+The server sends unmatched transcripts and tutor turns to xAI. Requests use structured JSON, and the server validates the response with Pydantic. Model access can incur xAI charges. A hosted Grok deployment requires a Python service behind the same-origin `/api/brain` route and a server-side secret. The static Cloudflare upload serves the key-free app.
 
 ## Speech and privacy
 
 SwaraScribe uses the browser's Web Speech API. Speech recognition transcribes English commands, with `en-IN` as the recognition locale. The browser chooses the recognition backend and may send audio to its cloud service. The app needs no API key or separately configured model. Browser speech synthesis reads questions and prompts, preferring an installed local English voice when available. Microphone access requires `localhost` or HTTPS.
 
 ## Verify
+
+Run `python -m unittest server.test_app` to verify missing-key behavior, quota fallback, and validation with mocked Grok responses.
 
 Open **Voice settings**, choose **1.5×**, and save. Reload to verify the rate persists. Open a quiz and use **Read again** to hear SwaraScribe narrate at the saved rate.
 
